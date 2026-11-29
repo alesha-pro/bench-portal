@@ -1,0 +1,11 @@
+{
+  "slug": "quantum-maglev-astra",
+  "title": "YBCO Quantum Locking - Cryogenic Maglev Lab",
+  "category": "showcases",
+  "model": "GPT-6 Astra",
+  "summary": "Tilt a levitating crystal over a twisting magnetic railway, then heat it until the lock breaks.",
+  "description": "A hands-on cryogenic optical bench with three rail geometries. Set a six-axis pinning pose, image flux vortices in cutaway, and cycle a copper-wound YBCO specimen through its 92 K transition with a heating laser and liquid nitrogen.",
+  "accent": "#67e5c7",
+  "tags": ["Three.js", "WebGL", "GLSL", "Physics", "Procedural Audio"],
+  "cover": "cover.webp"
+}

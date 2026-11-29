@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#0b1416" />
+    <title>YBCO Quantum Locking - Cryogenic Maglev Lab</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='8' fill='%230b191a'/%3E%3Cg fill='none' stroke='%2372e7c4' stroke-width='2'%3E%3Cellipse cx='20' cy='20' rx='15' ry='6' transform='rotate(-42 20 20)'/%3E%3Cellipse cx='20' cy='20' rx='15' ry='6' transform='rotate(42 20 20)'/%3E%3C/g%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <defs>
+        <symbol id="ico-brand" viewBox="0 0 36 36">
+          <g transform="rotate(-36 18 18)">
+            <ellipse cx="18" cy="10" rx="13" ry="5" />
+            <ellipse cx="18" cy="15" rx="13" ry="5" />
+            <ellipse cx="18" cy="20" rx="13" ry="5" />
+            <ellipse cx="18" cy="25" rx="13" ry="5" />
+          </g>
+        </symbol>
+        <symbol id="ico-sound-off" viewBox="0 0 24 24">
+          <path d="m3 9 4 0 5-4v14l-5-4H3zM16 9l5 6m0-6-5 6" />
+        </symbol>
+        <symbol id="ico-sound-on" viewBox="0 0 24 24">
+          <path d="m3 9 4 0 5-4v14l-5-4H3zM15 8q5 4 0 8m3-11q8 7 0 14" />
+        </symbol>
+        <symbol id="ico-book" viewBox="0 0 24 24">
+          <path d="M12 6v14M3 4q5-1 9 2 4-3 9-2v14q-5-1-9 2-4-3-9-2z" />
+        </symbol>
+        <symbol id="ico-sliders" viewBox="0 0 24 24">
+          <path d="M4 6h4m5 0h7M4 12h9m5 0h2M4 18h2m5 0h9" />
+          <circle cx="10.5" cy="6" r="2.4" />
+          <circle cx="15.5" cy="12" r="2.4" />
+          <circle cx="8.5" cy="18" r="2.4" />
+        </symbol>
+        <symbol id="ico-snow" viewBox="0 0 24 24">
+          <path
+            d="M12 2v20M3.3 7l17.4 10M3.3 17 20.7 7M9 4l3 3 3-3M9 20l3-3 3 3M4 10l4-1-1-4m13 9-4 1 1 4M4 14l4 1-1 4m13-9-4-1 1-4"
+          />
+        </symbol>
+        <symbol id="ico-heat" viewBox="0 0 24 24">
+          <path
+            d="m13 4 7 7-4 4-7-7zM8 11l-4 4m7-1-6 6m9-3-3 3M15 6l3-3 3 3-3 3"
+          />
+        </symbol>
+        <symbol id="ico-flux" viewBox="0 0 24 24">
+          <path
+            d="M3 5c12-4 6 18 18 14M3 12c8-5 10 5 18 0M3 19C15 23 9 1 21 5"
+          />
+        </symbol>
+        <symbol id="ico-move" viewBox="0 0 24 24">
+          <path
+            d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3m12-6 3 3-3 3"
+          />
+        </symbol>
+        <symbol id="ico-tilt" viewBox="0 0 24 24">
+          <ellipse
+            cx="12"
+            cy="12"
+            rx="10"
+            ry="4"
+            transform="rotate(-32 12 12)"
+          />
+          <path d="m9 4 6 16" />
+        </symbol>
+        <symbol id="ico-homecam" viewBox="0 0 24 24">
+          <path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4" />
+          <circle cx="12" cy="12" r="3.5" />
+        </symbol>
+        <symbol id="ico-loupe" viewBox="0 0 24 24">
+          <circle cx="10" cy="10" r="6.6" />
+          <path d="m15 15 6 6M7 10h6m-3-3v6" />
+        </symbol>
+        <symbol id="ico-pause" viewBox="0 0 24 24">
+          <path d="M8 5v14m8-14v14" stroke-width="3" />
+        </symbol>
+        <symbol id="ico-play" viewBox="0 0 24 24">
+          <path d="m7 5 12 7-12 7z" />
+        </symbol>
+        <symbol id="ico-wave" viewBox="0 0 24 24">
+          <path d="M2 13h5l3-8 4 14 3-8 2 2h3" />
+        </symbol>
+        <symbol id="ico-check" viewBox="0 0 24 24">
+          <path d="m5 12 4 4L19 6" />
+        </symbol>
+        <symbol id="ico-close" viewBox="0 0 24 24">
+          <path d="m5 5 14 14M19 5 5 19" />
+        </symbol>
+      </defs>
+    </svg>
+    <header class="topbar">
+      <div class="identity">
+        <svg class="logo"><use href="#ico-brand" /></svg
+        ><strong>Fieldwork</strong><span class="divider"></span
+        ><span class="lab-name">Materials Lab</span>
+      </div>
+      <nav aria-label="Lab tools">
+        <span class="online"><i></i> System online</span
+        ><span class="divider"></span
+        ><button id="sound" aria-label="Unmute audio" aria-pressed="false">
+          <svg><use href="#ico-sound-off" /></svg><span>Muted</span></button
+        ><button id="guide">
+          <svg><use href="#ico-book" /></svg><span>Field guide</span>
+        </button>
+      </nav>
+    </header>
+    <main>
+      <section
+        class="instrument"
+        aria-label="Interactive cryogenic maglev bench"
+      >
+        <div id="viewport">
+          <canvas
+            id="scene"
+            tabindex="0"
+            aria-label="3D magnetic rail. Drag the specimen to move or tilt it. Drag the background to orbit. Open the field guide for keyboard controls."
+          ></canvas>
+          <div class="exhibit">
+            <div class="eyebrow">
+              <b></b> Experiment 01 <em>/</em> Superconductivity
+            </div>
+            <h1>Quantum <i>Locking</i></h1>
+            <p>Cryogenic maglev lab</p>
+          </div>
+          <div class="view-id">
+            <i class="live-dot"></i> <span>LIVE VIEW</span>
+          </div>
+          <div id="spec-label"><span></span><b>YBCO</b></div>
+          <div id="notice" role="status"></div>
+          <div class="view-tools">
+            <div class="view-group">
+              <button id="move" aria-pressed="true" title="Move the specimen">
+                <svg><use href="#ico-move" /></svg><span>Move</span></button
+              ><button id="tilt" aria-pressed="false" title="Tilt the specimen">
+                <svg><use href="#ico-tilt" /></svg><span>Tilt</span>
+              </button>
+            </div>
+            <button
+              id="inspect"
+              class="solo"
+              title="Inspect specimen"
+              aria-label="Inspect specimen"
+              aria-pressed="false"
+            >
+              <svg><use href="#ico-loupe" /></svg></button
+            ><button
+              id="reset-view"
+              class="solo"
+              title="Reset camera"
+              aria-label="Reset camera"
+            >
+              <svg><use href="#ico-homecam" /></svg></button
+            ><span class="orbit-hint">Drag background to orbit</span>
+          </div>
+          <div class="orientation" aria-hidden="true">
+            <svg viewBox="0 0 60 45">
+              <g stroke-width="1.4">
+                <path d="M30 29V5" stroke="#75e3c7" />
+                <path d="m30 29 21 6" stroke="#f4a369" />
+                <path d="M30 29 11 36" stroke="#a2c8de" />
+              </g>
+              <g font-size="7" fill="currentColor">
+                <text x="28" y="5">Y</text>
+                <text x="53" y="38">X</text>
+                <text x="4" y="40">Z</text>
+              </g>
+            </svg>
+          </div>
+          <div class="fallback" hidden>
+            WebGL2 is unavailable. Enable hardware acceleration and reload to
+            open the bench.
+          </div>
+        </div>
+        <div class="telemetry">
+          <div class="tele-title">
+            <span class="tiny"
+              ><svg><use href="#ico-wave" /></svg> Telemetry</span
+            ><canvas
+              id="scope"
+              width="200"
+              height="44"
+              aria-hidden="true"
+            ></canvas>
+          </div>
+          <div>
+            <span class="tiny">Gap sensor A</span
+            ><strong id="gap-a">0 <small>µm</small></strong>
+          </div>
+          <div>
+            <span class="tiny">Gap sensor B</span
+            ><strong id="gap-b">0 <small>µm</small></strong>
+          </div>
+          <div>
+            <span class="tiny">Rail velocity</span
+            ><strong id="speed">0.00 <small>cm/s</small></strong>
+          </div>
+          <button
+            id="glide"
+            class="solo"
+            title="Pause glide"
+            aria-label="Pause glide"
+            aria-pressed="false"
+          >
+            <svg><use href="#ico-pause" /></svg>
+          </button>
+        </div>
+      </section>
+      <aside class="console">
+        <div class="console-head">
+          <span class="console-icon"
+            ><svg><use href="#ico-sliders" /></svg
+          ></span>
+          <h2>Lab controls</h2>
+        </div>
+        <section class="control-section geom">
+          <h3>Rail geometry</h3>
+          <div class="tracks" role="group" aria-label="Rail geometry">
+            <button data-track="mobius" aria-pressed="true">
+              <canvas width="104" height="62"></canvas
+              ><span>Mobius Flux Loop</span><i></i>
+            </button>
+            <button data-track="eight" aria-pressed="false">
+              <canvas width="104" height="62"></canvas
+              ><span>Figure-8 Overpass</span><i></i>
+            </button>
+            <button data-track="helix" aria-pressed="false">
+              <canvas width="104" height="62"></canvas
+              ><span>Inverted Helical Rail</span><i></i>
+            </button>
+          </div>
+        </section>
+        <section class="control-section therm">
+          <div class="section-title">
+            <h3>Thermal control</h3>
+            <span id="phase" class="chip"><i></i> Pinned</span>
+          </div>
+          <label for="temperature" class="temp-label"
+            >Specimen temperature</label
+          >
+          <output for="temperature" id="temp-value"
+            >77.0 <small>K</small></output
+          >
+          <div class="range">
+            <input
+              id="temperature"
+              type="range"
+              min="4"
+              max="120"
+              step="0.1"
+              value="77"
+              aria-label="Specimen temperature in kelvin"
+            /><span class="critical-mark"></span>
+          </div>
+          <div class="ticks">
+            <span>4 K</span><b>Tc 92 K</b><span>120 K</span>
+          </div>
+          <div class="thermal-actions">
+            <button
+              id="cool"
+              title="Refill with liquid nitrogen and cool to 77 K"
+            >
+              <svg><use href="#ico-snow" /></svg>LN₂ pour</button
+            ><button id="heat" title="Heat specimen to 120 K">
+              <svg><use href="#ico-heat" /></svg>Laser heat
+            </button>
+          </div>
+        </section>
+        <section class="control-section imaging">
+          <h3>Field imaging</h3>
+          <button id="xray" role="switch" aria-checked="false">
+            <svg><use href="#ico-flux" /></svg><span>Flux X-ray</span><i></i>
+          </button>
+        </section>
+        <details class="coordinates">
+          <summary>Pin coordinates</summary>
+          <div>
+            <span>Local X / Y / Z</span><output id="pin-offset"></output>
+          </div>
+          <div>
+            <span>Pitch / Yaw / Roll</span><output id="pin-angles"></output>
+          </div>
+        </details>
+        <div class="console-foot">
+          <span class="material-chip">YBCO</span><span>YBa₂Cu₃O₇₋ₓ</span>
+        </div>
+      </aside>
+    </main>
+    <dialog id="manual">
+      <div class="manual-head">
+        <span class="eyebrow"><b></b> Field guide</span
+        ><button id="close-guide" class="solo" aria-label="Close field guide">
+          <svg><use href="#ico-close" /></svg>
+        </button>
+      </div>
+      <h2>Working with <i>flux.</i></h2>
+      <p>
+        Below 92 K, trapped magnetic flux locks the crystal's pose to the rail.
+        A continuous half-twist carries the specimen to the opposite face of the
+        Mobius loop on its second lap.
+      </p>
+      <dl>
+        <dt>Move</dt>
+        <dd>
+          Drag the crystal across the view. Scroll over it to move in depth.
+          With the bench focused, use arrow keys and [ / ].
+        </dd>
+        <dt>Tilt</dt>
+        <dd>
+          Choose Tilt or hold Shift while dragging for pitch and roll. Scroll
+          over the crystal in Tilt mode for yaw. Shift with arrow keys or [ / ]
+          rotates by keyboard.
+        </dd>
+        <dt>Inspect</dt>
+        <dd>
+          Drag the background to orbit and scroll to zoom. On touch, pinch to
+          zoom; a second finger while holding the specimen adjusts depth or yaw.
+        </dd>
+        <dt>Quench</dt>
+        <dd>
+          Heat past the critical temperature to break the lock. Pour LN₂ to cool
+          toward 77 K and recover the stored pose. The slider also models an
+          external cryostat down to 4 K.
+        </dd>
+        <dt>Flux X-ray</dt>
+        <dd>
+          Cut away the copper jacket to see the pinned vortex tubes and the
+          rail's magnetic field. Gap sensors read the clearance at opposite
+          edges of the specimen.
+        </dd>
+      </dl>
+    </dialog>
+    <script type="module" src="./src/lab.js"></script>
+  </body>
+</html>
