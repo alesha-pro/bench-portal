@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#101417" />
+    <title>Schlieren Wind Tunnel | Aeroform</title>
+    <link rel="icon" href="./mark.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="./lab.css" />
+  </head>
+  <body>
+    <header class="mast">
+      <div class="mast-inner">
+        <div class="brand">
+          <img src="./mark.svg" width="37" height="37" alt="" />Aeroform<span
+            class="division"
+          >
+            / </span
+          ><span class="brand-sub">Fluid Dynamics Lab</span>
+        </div>
+        <nav aria-label="Laboratory">
+          <button class="nav-on" id="workbench">Workbench</button
+          ><button id="guide">Field guide <i data-icon="book"></i></button>
+        </nav>
+        <div class="health">
+          <span class="dot"></span><span id="system">Initializing</span>
+        </div>
+      </div>
+    </header>
+    <main>
+      <div class="intro">
+        <div>
+          <div class="eyebrow">
+            <span class="rule"></span> OPTICAL INSTRUMENTATION
+          </div>
+          <h1>Schlieren Wind Tunnel<span>.</span></h1>
+          <p>
+            Explore compressible flow, shock structures and the optics that
+            reveal them.
+          </p>
+        </div>
+        <button class="sound" id="sound" aria-pressed="false">
+          <i data-icon="sound-off"></i><span>Sound off</span>
+        </button>
+      </div>
+      <div class="workspace" id="workspace">
+        <section class="viewer panel" aria-label="3D test section">
+          <header class="panel-head">
+            <div class="panel-title">
+              <i data-icon="scope"></i>
+              <h2>Observation chamber</h2>
+            </div>
+            <div class="feed">
+              <span class="dot"></span><span id="feed">Live feed</span>
+            </div>
+          </header>
+          <div class="stage" id="stage">
+            <canvas
+              id="scene"
+              tabindex="0"
+              aria-label="3D tunnel. Drag or use arrow keys to orbit."
+            ></canvas>
+            <div class="field-title">
+              <span class="fig"
+                >FIG. <b id="fig">01</b> <em>/</em>
+                <b id="view-label">TEST SECTION</b></span
+              ><strong id="article">Diamond wedge</strong>
+            </div>
+            <span class="view-code" id="field-label">∂ρ/∂y</span>
+            <div class="flow-direction">FLOW <span>⟶</span></div>
+            <div class="reticle one"></div>
+            <div class="reticle two"></div>
+            <span class="orientation"
+              ><svg
+                viewBox="0 0 51 37"
+                width="51"
+                height="37"
+                fill="none"
+                aria-hidden="true"
+              >
+                <path d="M13 25V6M13 25H39M13 25L6 32" stroke="#8ba0ae" />
+                <path
+                  d="M13 6L11 10M13 6L15 10M39 25L35 23M39 25L35 27"
+                  stroke="#d4e0e3"
+                />
+                <text x="17" y="10">Y</text>
+                <text x="42" y="28">X</text>
+              </svg></span
+            >
+            <div class="legend">
+              <span id="legend">Density gradient</span>
+              <div id="swatch"></div>
+            </div>
+            <div class="failure" id="failure" hidden></div>
+          </div>
+          <div class="view-tools">
+            <div class="view-switch" aria-label="Camera view">
+              <button id="section" aria-pressed="true">
+                <i data-icon="section"></i>Section
+              </button>
+              <button id="bench" aria-pressed="false">
+                <i data-icon="bench"></i>Optical bench
+              </button>
+            </div>
+            <div class="view-actions">
+              <button
+                id="zoom-out"
+                class="icon-btn"
+                aria-label="Zoom out"
+                title="Zoom out"
+              >
+                <i data-icon="minus"></i>
+              </button>
+              <button
+                id="zoom-in"
+                class="icon-btn"
+                aria-label="Zoom in"
+                title="Zoom in"
+              >
+                <i data-icon="plus"></i>
+              </button>
+              <button
+                id="reset-view"
+                class="icon-btn"
+                aria-label="Reset camera"
+                title="Reset camera"
+              >
+                <i data-icon="reset"></i>
+              </button>
+              <button
+                id="pause"
+                class="icon-btn pause"
+                aria-label="Pause simulation"
+                title="Pause simulation"
+                aria-pressed="false"
+              >
+                <i data-icon="pause"></i>
+              </button>
+            </div>
+          </div>
+        </section>
+        <aside class="control panel">
+          <header class="panel-head">
+            <div class="panel-title">
+              <i data-icon="sliders"></i>
+              <h2>Flow controls</h2>
+            </div>
+            <button
+              class="icon-btn collapse"
+              id="fold"
+              aria-expanded="true"
+              aria-controls="controls"
+              aria-label="Collapse flow controls"
+            >
+              <i data-icon="chevron"></i>
+            </button>
+          </header>
+          <div class="controls" id="controls">
+            <div class="slider-block">
+              <div class="labeled">
+                <label for="mach">Freestream Mach</label
+                ><output for="mach" id="m-val">2.40</output>
+              </div>
+              <input
+                type="range"
+                id="mach"
+                min="0.50"
+                max="4.20"
+                step="0.01"
+                value="2.40"
+              />
+              <div class="limits"><span>0.50</span><span>4.20</span></div>
+            </div>
+            <div class="slider-block">
+              <div class="labeled">
+                <label for="angle">Angle of attack</label
+                ><output for="angle" id="a-val">0.0°</output>
+              </div>
+              <input
+                type="range"
+                id="angle"
+                min="-15"
+                max="15"
+                step="0.5"
+                value="0"
+              />
+              <div class="limits"><span>−15°</span><span>+15°</span></div>
+            </div>
+            <div class="select-row">
+              <label for="gas">Working gas</label
+              ><select id="gas">
+                <option value="1.4">Air · γ 1.40</option>
+                <option value="1.29">CO₂ · γ 1.29</option>
+                <option value="1.66">Helium · γ 1.66</option>
+              </select>
+            </div>
+            <div class="control-split"></div>
+            <label class="micro" for="mode">OPTICAL MODE</label
+            ><select id="mode">
+              <option value="0">Knife-edge schlieren</option>
+              <option value="1">Shadowgraph</option>
+              <option value="2">Mach + streamlines</option>
+              <option value="3">Pressure + streamlines</option>
+            </select>
+            <label class="micro" for="knife">KNIFE EDGE</label>
+            <div
+              class="seg"
+              id="knife"
+              role="group"
+              aria-label="Knife edge orientation"
+            >
+              <button data-knife="0" aria-pressed="true">Horizontal</button
+              ><button data-knife="1" aria-pressed="false">Vertical</button
+              ><button data-knife="2" aria-pressed="false">Radial iris</button>
+            </div>
+            <div class="extras">
+              <label
+                ><input type="checkbox" id="guides" checked /><span
+                  >Wave guides</span
+                ></label
+              ><label
+                ><input type="checkbox" id="mono" /><span
+                  >Monochrome</span
+                ></label
+              >
+            </div>
+          </div>
+        </aside>
+      </div>
+      <section class="experiments">
+        <div class="section-heading">
+          <h2>Experiment presets</h2>
+          <span>SELECT TEST ARTICLE</span>
+        </div>
+        <div class="cases" id="cases"></div>
+      </section>
+      <section class="diagnostics" aria-labelledby="diag-title">
+        <div class="section-heading">
+          <h2 id="diag-title">Flow diagnostics</h2>
+          <span id="sample-state">AWAITING FIELD</span>
+        </div>
+        <div class="diag-grid">
+          <article class="panel">
+            <header class="panel-head">
+              <h3>Shock polar</h3>
+              <span class="micro">θ / β / M</span>
+            </header>
+            <canvas
+              class="plot"
+              id="polar"
+              tabindex="0"
+              aria-label="Oblique shock polar. Move across the chart or use arrow keys to inspect deflection and shock angles."
+            ></canvas>
+            <div class="chart-note" id="polar-read"></div>
+          </article>
+          <article class="panel">
+            <header class="panel-head">
+              <h3>Shock jump history</h3>
+              <span class="micro">IDEAL GAS</span>
+            </header>
+            <canvas
+              class="plot"
+              id="trace"
+              tabindex="0"
+              aria-label="Shock ratios over time. Move across the chart or use arrow keys to inspect samples."
+            ></canvas>
+            <div class="chart-note" id="trace-read"></div>
+          </article>
+          <article class="panel">
+            <header class="panel-head">
+              <h3>Analytical check</h3>
+              <i data-icon="wave"></i>
+            </header>
+            <div class="readouts" id="readouts"></div>
+          </article>
+        </div>
+      </section>
+    </main>
+    <dialog id="manual">
+      <header>
+        <span class="eyebrow">FIELD GUIDE</span
+        ><button
+          class="icon-btn"
+          id="close-guide"
+          aria-label="Close field guide"
+        >
+          <i data-icon="close"></i>
+        </button>
+      </header>
+      <h2>Reading the tunnel</h2>
+      <h3>Optical path</h3>
+      <p>
+        In bench view, light diverges from an amber source to the first
+        parabolic mirror. A collimated beam crosses the quartz section and the
+        second mirror focuses it onto the knife edge.
+      </p>
+      <h3>Optical plate</h3>
+      <p>
+        Horizontal and vertical edges select the vertical and horizontal density
+        gradients. The radial iris takes their radial component. Shadowgraph
+        uses the density Laplacian. Mach and pressure plates show the local Mach
+        number and static pressure divided by inlet total pressure.
+      </p>
+      <h3>Flow model</h3>
+      <p>
+        A 162 × 64 inviscid, two-dimensional Euler grid advances density,
+        momentum and energy with a local Lax-Friedrichs flux. Cut cells resolve
+        the inclined slip walls. Ribbons follow the computed velocity field. The
+        nozzle uses NPR 3.20 relative to ambient pressure. The Mach control sets
+        its exit Mach.
+      </p>
+      <h3>Wave guides</h3>
+      <p>
+        The gold and blue overlay marks predicted wave locations. The wedge uses
+        the weak oblique shock solution and a Prandtl-Meyer fan. Nozzle cells,
+        capsule standoff and the transonic lambda foot are illustrative guides.
+        Wake tracers illustrate alternating shedding at the trailing edge.
+      </p>
+      <h3>Diagnostics</h3>
+      <p>
+        The polar relates flow turning angle θ to shock angle β. The Euler β
+        readout fits a line to the upper density-gradient ridge once the wedge
+        flow develops. Grid spacing limits its angular accuracy. The trace
+        samples ideal shock jumps as conditions change. For a capsule it uses
+        the centerline normal shock. The transonic preset sweeps Mach until you
+        move its slider. For an adiabatic shock the total temperature ratio is
+        unity.
+      </p>
+      <h3>Camera</h3>
+      <p>
+        Drag or press the arrow keys over the chamber to orbit. Use the zoom
+        buttons to inspect the model. Pause freezes the flow and its
+        diagnostics.
+      </p>
+    </dialog>
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>

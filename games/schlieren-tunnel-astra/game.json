@@ -1,0 +1,11 @@
+{
+  "slug": "schlieren-tunnel-astra",
+  "title": "3D Supersonic Schlieren Wind Tunnel & Shock-Diamond Lab",
+  "category": "visuals",
+  "model": "GPT-6.2-Astra xhigh",
+  "summary": "Inspect oblique shocks, nozzle diamonds and transonic flow on a Z-type optical bench.",
+  "description": "A local finite-volume Euler solver drives a 3D schlieren test section. Change the test article, gas and knife edge, orbit the optical bench, and compare shock jumps with an interactive polar and stagnation trace.",
+  "accent": "#ffac64",
+  "tags": ["Three.js", "WebGL", "Fluid simulation", "Optics", "Aerodynamics"],
+  "cover": "cover.webp"
+}
