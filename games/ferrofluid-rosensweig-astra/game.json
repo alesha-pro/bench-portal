@@ -1,0 +1,11 @@
+{
+  "slug": "ferrofluid-rosensweig-astra",
+  "title": "3D Magnetic Ferrofluid & Rosensweig Instability Lab",
+  "category": "visuals",
+  "model": "GPT-6.2-Astra xhigh",
+  "summary": "Shape a pool of black ferrofluid with a magnetic field and watch a hexagonal spike lattice emerge at the instability threshold.",
+  "description": "A real-time normal-field experiment with a copper electromagnet, movable dipole, AC standing waves and a hysteretic field drop. Adjust induction, drive frequency, viscosity and surface tension while observing the dispersion curve and modeled peak response. The deep-layer linear dispersion is coupled to a reduced nonlinear amplitude model.",
+  "accent": "#ff673b",
+  "tags": ["Three.js", "WebGL", "GLSL", "Physics", "Ferrofluid"],
+  "cover": "cover.webp"
+}

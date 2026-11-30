@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#f6f5f0" />
+    <link rel="icon" href="./mark.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="./style.css" />
+    <title>Ferrofluid Lab | Fieldwork</title>
+  </head>
+  <body>
+    <header class="mast">
+      <div class="mast-inner">
+        <div class="brand">
+          <img src="./mark.svg" alt="" />Fieldwork<span class="brand-stop"
+            >.</span
+          >
+        </div>
+        <span class="brand-section">Interactive instruments</span>
+        <div class="mast-actions">
+          <button id="audio" aria-pressed="false">
+            <i data-icon="volume"></i><span>Sound off</span>
+          </button>
+          <button id="pause" aria-pressed="false">
+            <i data-icon="pause"></i><span>Pause</span>
+          </button>
+        </div>
+      </div>
+    </header>
+    <main>
+      <div class="intro">
+        <div>
+          <p class="kicker"><span></span> Electromagnetism</p>
+          <h1>Ferrofluid Lab<span>.</span></h1>
+          <p class="subtitle">
+            Explore the Rosensweig instability in a pool of magnetic liquid.
+          </p>
+        </div>
+        <div class="regime">
+          <span class="micro">Field regime</span
+          ><b><i></i><span id="regime">Supercritical</span></b>
+        </div>
+      </div>
+      <div class="lab-layout">
+        <section class="workspace" aria-label="Experiment">
+          <div class="viewport" id="viewport">
+            <canvas
+              id="scene"
+              aria-label="Interactive three dimensional ferrofluid apparatus. Drag to orbit or use arrow keys to rotate."
+              tabindex="0"
+            ></canvas>
+            <div class="stage-top">
+              <span class="live" id="live"><i></i>Live view</span
+              ><button id="view" aria-pressed="false">
+                <i data-icon="cube"></i><span>Perspective</span
+                ><i data-icon="switch"></i>
+              </button>
+            </div>
+            <div class="stage-hud">
+              <div class="stage-metric">
+                <span>Induction</span>
+                <div><b id="induction">20.0</b> mT</div>
+              </div>
+              <div
+                class="stage-metric"
+                title="Modeled peak envelope above the undisturbed surface"
+              >
+                <span>Peak height</span>
+                <div><b id="height">0.0</b> mm</div>
+              </div>
+            </div>
+            <div class="stage-bottom">
+              <span class="scale"><i></i>10 mm</span
+              ><span class="hint" id="hint"
+                ><i data-icon="orbit"></i>Drag to orbit</span
+              ><button
+                id="home-view"
+                aria-label="Reset camera"
+                title="Reset camera"
+              >
+                <i data-icon="reset"></i>
+              </button>
+            </div>
+            <p id="render-error" role="alert" hidden></p>
+          </div>
+          <div class="preset-head">
+            <h2>Experiment presets</h2>
+            <span class="micro" id="preset-count">01 / 04</span>
+          </div>
+          <div
+            class="presets"
+            id="presets"
+            role="group"
+            aria-label="Experiment presets"
+          ></div>
+        </section>
+        <aside class="panel">
+          <button
+            class="panel-heading"
+            aria-expanded="true"
+            aria-controls="control-body"
+            id="panel-toggle"
+          >
+            <span><i data-icon="sliders"></i> Field controls</span
+            ><i data-icon="chevron"></i>
+          </button>
+          <div id="control-body">
+            <div class="controls-group">
+              <div class="range-block">
+                <div class="range-caption">
+                  <label for="field">Flux density <i>B</i></label
+                  ><output for="field" id="field-value"></output>
+                </div>
+                <input
+                  type="range"
+                  id="field"
+                  min="0"
+                  max="30"
+                  step="0.1"
+                  value="20"
+                />
+                <div class="range-ends">
+                  <span>0 mT</span><span>30 mT</span>
+                </div>
+              </div>
+              <div class="range-block">
+                <div class="range-caption">
+                  <label for="frequency">AC drive frequency</label
+                  ><output for="frequency" id="frequency-value"></output>
+                </div>
+                <input
+                  type="range"
+                  id="frequency"
+                  min="0"
+                  max="30"
+                  step="0.5"
+                  value="0"
+                />
+                <div class="range-ends"><span>DC</span><span>30 Hz</span></div>
+              </div>
+              <div class="critical">
+                <div>
+                  <i data-icon="threshold"></i>Critical field
+                  <i>B<sub>c</sub></i>
+                </div>
+                <b id="threshold"></b>
+              </div>
+            </div>
+            <details id="fluid-properties" open>
+              <summary>Fluid properties<i data-icon="chevron"></i></summary>
+              <div class="property-controls">
+                <div class="range-block">
+                  <div class="range-caption">
+                    <label for="tension">Surface tension</label
+                    ><output for="tension" id="tension-value"></output>
+                  </div>
+                  <input
+                    id="tension"
+                    type="range"
+                    min="16"
+                    max="48"
+                    value="28"
+                    step="1"
+                  />
+                </div>
+                <div class="range-block">
+                  <div class="range-caption">
+                    <label for="viscosity">Viscosity</label
+                    ><output for="viscosity" id="viscosity-value"></output>
+                  </div>
+                  <input
+                    id="viscosity"
+                    type="range"
+                    min="4"
+                    max="80"
+                    value="18"
+                    step="1"
+                  />
+                </div>
+              </div>
+            </details>
+            <div class="overlays">
+              <h3>Apparatus</h3>
+              <label class="toggle-row"
+                ><i data-icon="flux"></i>Magnetic field lines<input
+                  type="checkbox"
+                  id="lines" /><span class="switch"></span
+              ></label>
+              <label class="toggle-row"
+                ><i data-icon="cut"></i>Cutaway view<input
+                  type="checkbox"
+                  id="cutaway" /><span class="switch"></span
+              ></label>
+              <label class="toggle-row"
+                ><i data-icon="magnet"></i>Dipole probe<input
+                  type="checkbox"
+                  id="probe" /><span class="switch"></span
+              ></label>
+              <div id="probe-controls" hidden>
+                <label class="toggle-row"
+                  >Auto sweep<input type="checkbox" id="sweep" /><span
+                    class="switch"
+                  ></span
+                ></label>
+                <div class="range-block">
+                  <div class="range-caption">
+                    <label for="offset">Probe X</label
+                    ><output for="offset" id="offset-value"></output>
+                  </div>
+                  <input
+                    id="offset"
+                    type="range"
+                    min="-24"
+                    max="24"
+                    step="0.5"
+                    value="0"
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+        </aside>
+      </div>
+      <details class="diagnostics" open>
+        <summary>
+          <span><i data-icon="activity"></i>Diagnostics</span
+          ><i data-icon="chevron"></i>
+        </summary>
+        <div class="plot-grid">
+          <section>
+            <div class="plot-title">
+              <h3>Dispersion relation</h3>
+              <span class="plot-legend"
+                ><i></i><b id="ratio"></b> B/B<sub>c</sub></span
+              >
+            </div>
+            <canvas
+              id="dispersion"
+              role="img"
+              aria-label="Squared angular frequency by wave number at the current induction"
+            ></canvas>
+          </section>
+          <section>
+            <div class="plot-title">
+              <h3>Peak height trace</h3>
+              <span class="plot-legend trace-legend"><i></i>Last 12 s</span>
+            </div>
+            <canvas
+              id="trace"
+              role="img"
+              aria-label="Modeled peak height envelope in millimeters over the last twelve seconds"
+            ></canvas>
+          </section>
+        </div>
+      </details>
+    </main>
+    <script type="module" src="./lab.js"></script>
+  </body>
+</html>
