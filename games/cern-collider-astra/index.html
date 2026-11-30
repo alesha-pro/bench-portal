@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#0c1218" />
+    <meta
+      name="description"
+      content="Explore a cutaway particle detector and reconstruct simulated LHC collision events."
+    />
+    <title>Collider chamber | Beamline</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='8' fill='%23111920'/%3E%3Ccircle cx='20' cy='20' r='12' fill='none' stroke='%23ff8957' stroke-width='5'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <symbol id="icon-brand" viewBox="0 0 36 36">
+        <g fill="none" stroke="currentColor" stroke-width="2.5">
+          <ellipse
+            cx="18"
+            cy="18"
+            rx="15"
+            ry="7"
+            transform="rotate(-43 18 18)"
+          />
+          <ellipse
+            cx="18"
+            cy="18"
+            rx="15"
+            ry="7"
+            transform="rotate(17 18 18)"
+          />
+          <ellipse
+            cx="18"
+            cy="18"
+            rx="15"
+            ry="7"
+            transform="rotate(77 18 18)"
+          />
+        </g>
+        <circle cx="18" cy="18" r="2.5" fill="currentColor" />
+      </symbol>
+      <symbol id="icon-external" viewBox="0 0 24 24">
+        <path d="M6 18 18 6M7 6h11v11" />
+      </symbol>
+      <symbol id="icon-mute" viewBox="0 0 24 24">
+        <path d="M3 9h4l5-4v14l-5-4H3zM16 9l6 6m0-6-6 6" />
+      </symbol>
+      <symbol id="icon-sound" viewBox="0 0 24 24">
+        <path d="M3 9h4l5-4v14l-5-4H3zM15 8c3 2 3 6 0 8m3-11c5 4 5 10 0 14" />
+      </symbol>
+      <symbol id="icon-iris" viewBox="0 0 24 24">
+        <path d="m12 2 8.6 5v10L12 22l-8.6-5V7zM4 7l8 5 8-5m-8 5v9" />
+      </symbol>
+      <symbol id="icon-chev" viewBox="0 0 24 24">
+        <path d="m6 9 6 6 6-6" />
+      </symbol>
+      <symbol id="icon-sliders" viewBox="0 0 24 24">
+        <path d="M4 6h5m5 0h6M4 12h10m5 0h1M4 18h1m5 0h10" />
+        <circle cx="11.5" cy="6" r="2" />
+        <circle cx="16.5" cy="12" r="2" />
+        <circle cx="7.5" cy="18" r="2" />
+      </symbol>
+      <symbol id="icon-bolt" viewBox="0 0 24 24">
+        <path d="m14 2-10 12h7l-1 8 11-13h-8z" />
+      </symbol>
+      <symbol id="icon-rotate" viewBox="0 0 24 24">
+        <path d="M20 10a8 8 0 1 0-.6 6M20 4v6h-6" />
+      </symbol>
+      <symbol id="icon-play" viewBox="0 0 24 24">
+        <path d="m8 5 11 7-11 7z" fill="currentColor" stroke="none" />
+      </symbol>
+      <symbol id="icon-pause" viewBox="0 0 24 24">
+        <path d="M8 5v14m8-14v14" stroke-width="4" />
+      </symbol>
+      <symbol id="icon-pulse" viewBox="0 0 24 24">
+        <path d="M2 13h5l3-8 4 15 3-8h5" />
+      </symbol>
+      <symbol id="icon-scope" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="7.5" />
+        <path d="M12 1v5m0 12v5M1 12h5m12 0h5" />
+      </symbol>
+      <symbol id="icon-hist" viewBox="0 0 24 24">
+        <path d="M3 3v17h18M7 16v-4m5 4V7m5 9V9" />
+      </symbol>
+      <symbol id="icon-orbit" viewBox="0 0 24 24">
+        <ellipse cx="12" cy="12" rx="10" ry="5" transform="rotate(-26 12 12)" />
+        <circle cx="12" cy="12" r="2" />
+      </symbol>
+    </svg>
+    <header class="mast">
+      <div class="mast-inner">
+        <div class="brand">
+          <svg aria-hidden="true"><use href="#icon-brand" /></svg>Beamline<span
+            >Physics laboratory</span
+          >
+        </div>
+        <div class="mast-actions">
+          <button id="audio" class="quiet" aria-pressed="false">
+            <svg class="icon"><use href="#icon-mute" /></svg
+            ><span>Sound off</span></button
+          ><a href="../../" class="portal"
+            >Bench Portal <svg class="icon"><use href="#icon-external" /></svg
+          ></a>
+        </div>
+      </div>
+    </header>
+    <main>
+      <div class="intro">
+        <div>
+          <div class="eyebrow"><i></i> CERN / LHC EVENT SIMULATOR</div>
+          <h1>Collider chamber<span>.</span></h1>
+        </div>
+        <div class="intro-meta"><span class="lamp"></span> Detector online</div>
+      </div>
+      <div class="workbench">
+        <section
+          class="viewport-card panel"
+          aria-label="Detector assembly and event playback"
+        >
+          <div class="stage" id="stage">
+            <canvas
+              id="world"
+              tabindex="0"
+              aria-label="3D particle detector. Drag to orbit, scroll or pinch to zoom. Use arrow keys to orbit and plus or minus to zoom."
+            ></canvas>
+            <div class="view-header">
+              <div class="view-name">
+                <span class="cross"></span> DETECTOR VIEW
+              </div>
+              <div class="camera-select">
+                <svg class="icon"><use href="#icon-iris" /></svg
+                ><select id="camera" aria-label="Camera angle">
+                  <option value="hero">Hero Cutaway</option>
+                  <option value="pipe">Beam Pipe Collision</option>
+                  <option value="calo">Calorimeter Barrel</option>
+                  <option value="end">End-on r-phi</option></select
+                ><svg class="icon down"><use href="#icon-chev" /></svg>
+              </div>
+            </div>
+            <div class="label" id="coil-label">Toroid cryostat</div>
+            <div class="label" id="calo-label">Hadronic calorimeter</div>
+            <div id="fallback" role="alert" hidden>
+              WebGL 2 is unavailable. Enable hardware acceleration to view the
+              detector. The event controls and transverse display are available
+              below.
+            </div>
+            <div class="view-footer">
+              <span class="orbit-hint"
+                ><svg class="icon"><use href="#icon-orbit" /></svg> Drag to
+                orbit</span
+              ><span class="axis" aria-label="Beam axis z"
+                ><canvas id="axes" width="62" height="55"></canvas
+              ></span>
+            </div>
+          </div>
+          <div class="layer-key" aria-label="Detector layer colors">
+            <span><i class="silicon"></i>Silicon tracker</span
+            ><span><i class="ecal"></i>ECAL</span
+            ><span><i class="hcal"></i>HCAL</span
+            ><span><i class="toroid"></i>Toroid</span
+            ><span><i class="muon"></i>Muon chambers</span>
+          </div>
+          <div class="transport">
+            <button class="play-button" id="play" aria-label="Play event">
+              <svg class="icon"><use href="#icon-play" /></svg>
+            </button>
+            <div class="scrubber">
+              <label for="time"
+                >Event timeline <output id="time-out">22.0 ns</output></label
+              ><input
+                id="time"
+                type="range"
+                min="0"
+                max="25"
+                step="0.1"
+                value="22"
+              />
+              <div class="ticks"><span>0 ns</span><span>25 ns</span></div>
+            </div>
+            <div class="speed-control">
+              <div class="minor">Playback</div>
+              <div id="speed" role="group" aria-label="Playback speed">
+                <button data-speed="0.02" aria-pressed="false">0.02×</button
+                ><button data-speed="0.2" aria-pressed="true">0.2×</button
+                ><button data-speed="1" aria-pressed="false">1.0×</button>
+              </div>
+            </div>
+          </div>
+        </section>
+        <aside class="controls panel">
+          <h2>
+            <svg class="icon"><use href="#icon-sliders" /></svg>Collision
+            controls
+          </h2>
+          <fieldset>
+            <legend>Event preset</legend>
+            <div id="presets" class="presets"></div>
+          </fieldset>
+          <p class="reaction" id="reaction"></p>
+          <button id="fire" class="fire">
+            <svg class="icon"><use href="#icon-bolt" /></svg>Fire bunch
+            collision
+          </button>
+          <div class="settings">
+            <label for="field"
+              >Solenoid field <output id="field-out">2.0 T</output></label
+            ><input
+              id="field"
+              type="range"
+              min="0.5"
+              max="4"
+              step="0.1"
+              value="2"
+            />
+            <div class="ticks"><span>0.5 T</span><span>4.0 T</span></div>
+            <label for="cut"
+              >Detector cutaway <output id="cut-out">69%</output></label
+            ><input
+              id="cut"
+              type="range"
+              min="0"
+              max="100"
+              step="1"
+              value="69"
+            />
+            <div class="ticks"><span>Closed</span><span>Open</span></div>
+          </div>
+          <div class="beam-setting">
+            <span>Beam setting</span><b id="beam-setting"></b>
+          </div>
+        </aside>
+      </div>
+      <section class="diagnostics" aria-labelledby="diag-title">
+        <div class="diag-title">
+          <h2 id="diag-title"><span class="lamp"></span>Event diagnostics</h2>
+          <button
+            id="collapse"
+            aria-controls="diagnostic-grid"
+            aria-expanded="true"
+          >
+            Collapse <svg class="icon"><use href="#icon-chev" /></svg>
+          </button>
+        </div>
+        <div class="diagnostic-grid" id="diagnostic-grid">
+          <article class="readout panel">
+            <h3>
+              <svg class="icon"><use href="#icon-pulse" /></svg>Event telemetry
+              <small id="event-id"></small>
+            </h3>
+            <div class="metrics">
+              <div>
+                <span>Charged tracks</span><strong id="track-count"></strong>
+              </div>
+              <div>
+                <span>Missing p<sub>T</sub></span
+                ><strong id="met"></strong>
+              </div>
+            </div>
+            <div class="energy-line">
+              <span>Deposited energy</span><b id="energy"></b>
+            </div>
+            <div class="energy-meter"><i></i></div>
+          </article>
+          <article class="chart panel">
+            <h3>
+              <svg class="icon"><use href="#icon-scope" /></svg>Transverse
+              display <small>rφ</small>
+            </h3>
+            <div class="scope-content">
+              <canvas
+                id="scope"
+                aria-label="Live transverse projection of particle tracks"
+              ></canvas>
+              <div class="track-key">
+                <span><i></i>Electron</span><span><i></i>Muon</span
+                ><span><i></i>Hadron</span><span><i></i>Photon</span
+                ><span><i></i>Missing p<sub>T</sub></span>
+              </div>
+            </div>
+          </article>
+          <article class="chart panel">
+            <h3>
+              <svg class="icon"><use href="#icon-hist" /></svg
+              ><span id="mass-title">Mass accumulator</span
+              ><small id="mass-symbol">m₄ℓ</small>
+            </h3>
+            <div class="mass-row">
+              <strong id="mass"></strong><span id="samples"></span>
+            </div>
+            <canvas
+              id="histogram"
+              aria-label="Histogram of accumulated events for this preset"
+            ></canvas>
+          </article>
+        </div>
+      </section>
+      <footer>
+        <span>Beamline <i>/</i> Particle physics laboratory</span
+        ><span>Simulated events</span>
+      </footer>
+      <div class="sr" id="announce" role="status"></div>
+    </main>
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>
