@@ -1,0 +1,11 @@
+{
+  "slug": "tokamak-fusion-astra",
+  "title": "3D Tokamak Fusion Reactor",
+  "category": "visuals",
+  "model": "GPT-6.2-Astra xhigh",
+  "summary": "Tune a D-T plasma, trace magnetic field lines and follow a tokamak pulse from high confinement to a disruption.",
+  "description": "Fluxlab is an interactive ITER-scale magnetic confinement lab. Orbit a cutaway with eighteen toroidal field coils, adjust heating and fueling, and observe fusion gain, edge bursts and a two-stage quench. A reduced power balance drives the plasma shaders, field pitch, poloidal contours and pulse diagnostics.",
+  "accent": "#397854",
+  "tags": ["WebGL", "GLSL", "Physics", "Fusion"],
+  "cover": "cover.webp"
+}

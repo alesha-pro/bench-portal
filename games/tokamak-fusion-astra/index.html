@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f4f5f0" />
+    <title>Tokamak Reactor | Fluxlab</title>
+    <link rel="icon" href="./mark.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header class="masthead">
+      <div class="bar">
+        <div class="brand">
+          <img src="./mark.svg" alt="" width="35" height="35" />Fluxlab
+        </div>
+        <nav aria-label="Laboratory">
+          <a href="#workbench" class="active">Workbench</a>
+          <button id="guide-open">
+            Field guide <i data-icon="external"></i>
+          </button>
+        </nav>
+        <button
+          id="sound"
+          class="audio"
+          aria-pressed="false"
+          aria-label="Enable audio"
+        >
+          <i data-icon="mute"></i><span>Audio off</span>
+        </button>
+      </div>
+    </header>
+    <main id="workbench">
+      <section class="intro">
+        <div>
+          <div class="overline">
+            <span class="shortline"></span>MAGNETIC CONFINEMENT LAB
+          </div>
+          <h1>Tokamak reactor<span class="title-dot">.</span></h1>
+          <p>
+            Explore the magnetic fields and plasma dynamics of a D-T fusion
+            reactor.
+          </p>
+        </div>
+        <div class="shot">
+          <div class="shot-icon"><i data-icon="pulse"></i></div>
+          <div>
+            <div class="overline">DISCHARGE <span id="shot-id">001</span></div>
+            <div class="clock" id="clock">00:00.0</div>
+          </div>
+          <button
+            id="pause"
+            class="plain-icon"
+            title="Pause pulse"
+            aria-label="Pause pulse"
+          >
+            <i data-icon="pause"></i>
+          </button>
+        </div>
+      </section>
+
+      <div class="layout" data-mobile-panel="controls">
+        <section
+          class="viewport-panel panel"
+          aria-label="Interactive reactor viewport"
+        >
+          <div class="stage" id="stage">
+            <canvas
+              id="reactor"
+              tabindex="0"
+              aria-label="3D tokamak. Drag or use arrow keys to orbit. Scroll, pinch or use plus and minus to zoom."
+            ></canvas>
+            <div class="stage-top">
+              <div class="view-title">
+                <span class="indicator"></span
+                ><span class="desktop-view-label">REACTOR VIEWPORT</span
+                ><span id="view-regime">L-MODE</span>
+              </div>
+              <div class="stage-actions">
+                <button
+                  id="slice"
+                  aria-expanded="false"
+                  aria-controls="slice-menu"
+                >
+                  <i data-icon="section"></i>Cutaway <i data-icon="down"></i>
+                </button>
+                <button
+                  id="full"
+                  class="box-icon"
+                  aria-label="Expand viewport"
+                  title="Expand viewport"
+                >
+                  <i data-icon="expand"></i>
+                </button>
+              </div>
+            </div>
+            <div id="slice-menu" class="slice-menu" hidden>
+              <label for="angle"
+                >Cutaway angle <output id="angle-value">154°</output></label
+              >
+              <input
+                type="range"
+                id="angle"
+                min="0"
+                max="310"
+                step="1"
+                value="154"
+              />
+              <label
+                ><span>Magnetic field lines</span
+                ><input data-layer="field" type="checkbox" checked
+              /></label>
+              <label
+                ><span>Component labels</span
+                ><input data-layer="labels" type="checkbox" checked
+              /></label>
+            </div>
+            <div class="marker tf" data-marker="coil" hidden>
+              <span>TF winding</span>
+            </div>
+            <div class="marker dt" data-marker="plasma" hidden>
+              <span>D-T plasma</span>
+            </div>
+            <div class="stage-foot">
+              <span
+                ><i data-icon="orbit"></i
+                ><span class="mouse-legend"
+                  >Drag to orbit <b>·</b> Scroll to zoom</span
+                ><span class="touch-legend"
+                  >Drag to orbit <b>·</b> Pinch to zoom</span
+                ></span
+              ><span class="scale"><i></i>2 m</span>
+            </div>
+            <div id="gl-error" class="gl-error" hidden>
+              WebGL 2 is unavailable. Pulse controls and diagnostics remain
+              active.
+            </div>
+          </div>
+          <div class="camera-bar">
+            <div class="camera-label">
+              <i data-icon="camera"></i><span>CAMERA</span>
+            </div>
+            <div class="camera-list" aria-label="Camera presets">
+              <button data-view="cutaway" aria-pressed="true">
+                Cutaway hero
+              </button>
+              <button data-view="divertor" aria-pressed="false">
+                Core divertor
+              </button>
+              <button data-view="coils" aria-pressed="false">
+                Magnetic coils
+              </button>
+              <button data-view="top" aria-pressed="false">Top flux</button>
+            </div>
+          </div>
+        </section>
+
+        <div class="mobile-panels" role="group" aria-label="Instrument panel">
+          <button data-panel="controls" aria-pressed="true">
+            <i data-icon="sliders"></i>Controls
+          </button>
+          <button data-panel="diagnostics" aria-pressed="false">
+            <i data-icon="pulse"></i>Diagnostics
+          </button>
+        </div>
+        <section class="controls panel">
+          <div class="panel-head">
+            <h2><i data-icon="sliders"></i>Plasma controls</h2>
+            <button
+              id="reset"
+              class="plain-icon"
+              aria-label="Reset pulse"
+              title="Reset pulse"
+            >
+              <i data-icon="reset"></i>
+            </button>
+          </div>
+          <div id="knobs"></div>
+          <div class="shape-row">
+            <label for="shape"><i data-icon="contour"></i>D-shaped plasma</label
+            ><input
+              type="checkbox"
+              role="switch"
+              class="switch"
+              id="shape"
+              checked
+            />
+          </div>
+          <button id="quench" class="quench">
+            <i data-icon="bolt"></i><span>Trigger disruption</span>
+          </button>
+        </section>
+
+        <section class="telemetry panel">
+          <div class="panel-head">
+            <h2><i data-icon="pulse"></i>Pulse diagnostics</h2>
+            <div class="tele-tools">
+              <span id="regime" class="regime" role="status">L-MODE</span
+              ><button
+                id="tele-fold"
+                class="plain-icon"
+                aria-expanded="true"
+                aria-label="Collapse diagnostics"
+                aria-controls="tele-body"
+              >
+                <i data-icon="up"></i>
+              </button>
+            </div>
+          </div>
+          <div id="tele-body">
+            <div id="metrics" class="metrics"></div>
+            <div class="aux-metrics" id="secondary"></div>
+          </div>
+          <div id="event" role="status" hidden></div>
+        </section>
+
+        <section class="cross panel">
+          <div class="panel-head">
+            <h2><i data-icon="cross"></i>Poloidal section</h2>
+            <span class="axis-label">R / Z</span>
+          </div>
+          <div class="section-content">
+            <canvas
+              id="contours"
+              aria-label="Flux contours, separatrix, X-point and divertor strike points"
+            ></canvas>
+            <div class="section-legend">
+              <span><b class="key surfaces"></b>Flux surface</span
+              ><span><b class="key sep"></b>Separatrix</span
+              ><span><b class="key strikes"></b>Strike point</span>
+            </div>
+          </div>
+        </section>
+      </div>
+      <footer>
+        <span
+          ><i class="status-dot"></i
+          ><span id="status">Simulation running</span></span
+        ><span>Fluxlab <b>/</b> Tokamak simulator</span>
+      </footer>
+    </main>
+    <dialog id="guide">
+      <div class="guide-head">
+        <div class="overline">FLUXLAB REFERENCE</div>
+        <button
+          class="plain-icon"
+          id="guide-close"
+          aria-label="Close field guide"
+        >
+          <i data-icon="close"></i>
+        </button>
+      </div>
+      <h2>Field guide</h2>
+      <h3>Enter H-mode</h3>
+      <p>
+        Start from the baseline pulse and raise auxiliary heating to 50 MW.
+        Watch the edge pedestal form and divertor heat rise during periodic
+        ELMs. Stored heat and alpha heating can sustain H-mode below its entry
+        threshold.
+      </p>
+      <h3>Read the gain</h3>
+      <p>
+        Q compares fusion power with auxiliary and ohmic heating. Q ≥ 10 marks a
+        high gain burning plasma. Ignition requires self-sustained fusion
+        without external heating.
+      </p>
+      <h3>Explore a disruption</h3>
+      <p>
+        Lower the toroidal field to reduce q95, or increase density to approach
+        the Greenwald limit. A safety factor below 2 or a density fraction above
+        1 triggers a thermal quench followed by a current quench. Reset the
+        pulse to start again.
+      </p>
+      <h3>About the model</h3>
+      <p>
+        A reduced, volume-averaged energy balance uses an ITER-scale vessel,
+        equal D-T fueling, approximate fusion reactivity and IPB98(y,2)
+        confinement scaling. The core temperature includes profile peaking.
+        Plasma colours illustrate temperature and edge emission. Quench times
+        are stretched for observation.
+      </p>
+      <p class="guide-meta">
+        Major radius 6.2 m · Minor radius 2.0 m · Reference volume 840 m³
+      </p>
+    </dialog>
+    <script type="module" src="./lab.js"></script>
+  </body>
+</html>
