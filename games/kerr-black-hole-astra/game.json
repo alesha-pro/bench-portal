@@ -1,0 +1,11 @@
+{
+  "slug": "kerr-black-hole-astra",
+  "title": "Kerr Rotating Black Hole & Relativistic Raytracer",
+  "category": "visuals",
+  "model": "GPT-6.2-Astra xhigh",
+  "summary": "Trace light around a spinning black hole and follow a tidal flare through its accretion disk.",
+  "description": "A WebGL observatory integrating null geodesics through Kerr spacetime. Orbit a turbulent thin disk, compare Doppler-shifted and unshifted emission, inspect the photon ring and send a flare into the plunge region. The sky, plasma and sound are procedural.",
+  "tags": ["WebGL", "GLSL", "Astrophysics", "Raytracing"],
+  "cover": "cover.webp",
+  "accent": "#e4ab76"
+}

@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#0a0b0e">
+  <title>Kerr Black Hole | Aperture Observatory</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Ccircle cx='20' cy='20' r='18' fill='%23111316'/%3E%3Ccircle cx='20' cy='20' r='12' fill='none' stroke='%23daa778' stroke-width='2'/%3E%3Cellipse cx='20' cy='20' rx='17' ry='4' fill='none' stroke='%23daa778' transform='rotate(-27 20 20)'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./style.css">
+  <script src="./app.js" type="module"></script>
+</head>
+<body>
+<svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <symbol id="orbit" viewBox="0 0 32 32"><circle cx="16" cy="16" r="9.9"/><ellipse cx="16" cy="16" rx="15" ry="4.1" transform="rotate(-34 16 16)"/><circle cx="24.8" cy="6.9" r="1.6" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="audio" viewBox="0 0 24 24"><path d="M3 10v4m4-7v10m5-14v18m5-14v10m4-7v4"/></symbol>
+  <symbol id="expand" viewBox="0 0 24 24"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4"/></symbol>
+  <symbol id="chevron" viewBox="0 0 24 24"><path d="m6 14 6-6 6 6"/></symbol>
+  <symbol id="tele" viewBox="0 0 24 24"><path d="M2 12h4l3-7 4 14 3-9 2 2h4"/></symbol>
+  <symbol id="flare-icon" viewBox="0 0 24 24"><path d="m12 2 1.7 7.5L21 12l-7.3 2.2L12 22l-2-7.8L3 12l7-2.5ZM18 4l1.7-1.6M5 19l1.3-1.4"/></symbol>
+  <symbol id="drag" viewBox="0 0 24 24"><path d="m9 7 3-3 3 3M12 4v16m-3-3 3 3 3-3M7 9l-3 3 3 3m-3-3h16m-3-3 3 3-3 3"/></symbol>
+  <symbol id="sliders" viewBox="0 0 24 24"><path d="M3 7h6m6 0h6M3 17h11m5 0h2"/><circle cx="12" cy="7" r="2.5"/><circle cx="16.5" cy="17" r="2.5"/></symbol>
+  <symbol id="frames" viewBox="0 0 24 24"><path d="M3 5h18v14H3zM6 15l4-4 3 2 3-4 3 4"/></symbol>
+  <symbol id="layers" viewBox="0 0 24 24"><path d="m2 8 10-5 10 5-10 5Zm1 5 9 4.5 9-4.5M3 17l9 4.5 9-4.5"/></symbol>
+</svg>
+<header class="mast">
+  <div class="brand"><svg aria-hidden="true"><use href="#orbit"/></svg><span>Aperture</span><span class="brand-sub">Observatory</span></div>
+  <div class="mast-tools">
+    <span class="live"><i></i> Live render</span>
+    <button id="sound" class="tool" aria-label="Enable sound" aria-pressed="false" title="Toggle procedural audio"><svg><use href="#audio"/></svg><span>Sound off</span></button>
+    <button id="fullscreen" class="tool square" aria-label="Enter fullscreen" title="Fullscreen"><svg><use href="#expand"/></svg></button>
+  </div>
+</header>
+<main>
+  <section id="viewport" aria-label="Observation viewport">
+    <canvas id="sky" tabindex="0" aria-label="Black hole camera. Drag or use the arrow keys to orbit. Scroll or use plus and minus to zoom."></canvas>
+    <div class="heading"><div class="eyebrow"><i></i> Relativistic raytracer</div><h1>Kerr black hole</h1></div>
+    <details id="telemetry" open>
+      <summary><svg><use href="#tele"/></svg>Telemetry<svg class="caret"><use href="#chevron"/></svg></summary>
+      <dl>
+        <div><dt>Spin <small>a/M</small></dt><dd id="t-spin">0.650</dd></div>
+        <div><dt>ISCO</dt><dd><b id="t-isco">3.62</b> <small>r<sub>g</sub></small></dd></div>
+        <div title="Prograde and retrograde equatorial photon orbit radii"><dt>Photon orbits <small>±</small></dt><dd><b id="t-photon">2.10 / 3.68</b> <small>r<sub>g</sub></small></dd></div>
+        <div title="Peak observed frequency shift sampled across the emitting disk"><dt>Peak shift <small>g</small></dt><dd id="t-shift">...</dd></div>
+        <div title="At unit accretion rate, a disk with an ISCO of 4 gravitational radii peaks at 10⁷ K."><dt>Peak disk temp.</dt><dd><b id="t-temp">...</b> <small>10⁷ K</small></dd></div>
+        <div class="divider" title="Estimated total integration steps for a new lens map. Steady frames reuse the map."><dt>Ray steps/frame</dt><dd id="t-steps">...</dd></div>
+        <div><dt>Frame rate</dt><dd><b id="t-fps">...</b> <small>FPS</small></dd></div>
+      </dl>
+    </details>
+    <div class="view-bottom">
+      <button id="flare"><svg><use href="#flare-icon"/></svg><span>Launch flare</span></button>
+      <span class="hint"><svg><use href="#drag"/></svg>Drag to orbit<span class="hint-zoom"> · Scroll to zoom</span></span>
+      <button id="exit-view" class="tool" aria-label="Exit fullscreen"><svg><use href="#expand"/></svg>Exit fullscreen</button>
+      <div class="ruler"><span>5 r<sub>g</sub></span><i id="ruler"></i></div>
+    </div>
+    <div id="notice" class="notice" role="status" hidden></div>
+  </section>
+  <div class="desk">
+    <section class="presets">
+      <h2><svg><use href="#frames"/></svg>View presets</h2>
+      <div class="preset-grid">
+        <button data-preset="edge" aria-pressed="true"><span class="thumb edge"></span><span>Edge-On Lens</span></button>
+        <button data-preset="extreme" aria-pressed="false"><span class="thumb extreme"></span><span>Extreme Kerr Spin</span></button>
+        <button data-preset="top" aria-pressed="false"><span class="thumb top"></span><span>ISCO Plunge Top</span></button>
+        <button data-preset="static" aria-pressed="false"><span class="thumb static"></span><span>Schwarzschild Static</span></button>
+      </div>
+    </section>
+    <section class="parameters">
+      <h2><svg><use href="#sliders"/></svg>Physical parameters</h2>
+      <label for="spin">Black hole spin <small>a/M</small><output id="o-spin">0.650</output></label>
+      <input id="spin" type="range" min="0" max="0.998" step="0.001" value="0.65">
+      <label for="rate">Accretion rate <small>Ṁ</small><output id="o-rate">1.00×</output></label>
+      <input id="rate" type="range" min="0.1" max="2.5" step="0.01" value="1">
+      <label for="inclination">Inclination <small>i</small><output id="o-inclination">82°</output></label>
+      <input id="inclination" type="range" min="2" max="89" step="0.1" value="82">
+    </section>
+    <section class="imaging">
+      <h2><svg><use href="#layers"/></svg>Imaging</h2>
+      <div class="segment" role="group" aria-label="Doppler shift comparison">
+        <button id="relativistic" aria-pressed="true">Relativistic</button><button id="newtonian" aria-pressed="false" title="View rest-frame disk emission along the same rays">Newtonian</button>
+      </div>
+      <button id="grid" class="switch" role="switch" aria-checked="false">Geodesic grid<i></i></button>
+      <button id="ring" class="switch" role="switch" aria-checked="false">Photon ring overlay<i></i></button>
+    </section>
+  </div>
+</main>
+</body>
+</html>
