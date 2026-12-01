@@ -2,7 +2,7 @@
   "slug": "cern-collider-astra",
   "title": "CERN Collider & Particle Detector Chamber",
   "category": "visuals",
-  "model": "GPT-6 Astra",
+  "model": "GPT-6.2-Astra xhigh",
   "summary": "Fire simulated particle collisions inside a cutaway detector and follow the tracks through its calorimeters.",
   "description": "Beamline is an interactive LHC-inspired detector study. Generate four-lepton Higgs decays, top pairs, QCD dijets and lead-ion fireballs. Adjust the solenoid field, orbit the detector and scrub the first 25 nanoseconds while calorimeter deposits, missing transverse momentum and per-channel event histograms update. Events use a simplified phase-space generator and an idealized detector.",
   "accent": "#ff925e",
