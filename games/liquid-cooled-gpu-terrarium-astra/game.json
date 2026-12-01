@@ -1,0 +1,12 @@
+{
+  "slug": "liquid-cooled-gpu-terrarium-astra",
+  "title": "Tensor Terrarium",
+  "category": "visuals",
+  "model": "GPT-6.2-Astra xhigh",
+  "version": "3D Diorama #30/12",
+  "summary": "Explore a glass four-GPU workstation where copper waterblocks and living moss share a liquid cooling loop.",
+  "description": "Orbit the enclosure or inspect four camera stations. Workload presets and a benchmark spike drive simulated fan response, coolant flow, sound and a floating matrix activity display.",
+  "accent": "#f29b61",
+  "tags": ["Three.js", "WebGL", "GLSL", "Diorama", "Procedural audio"],
+  "cover": "cover.webp"
+}

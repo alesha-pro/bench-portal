@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#141817" />
+    <title>Tensor Terrarium | Field Assembly</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./style.css" />
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "./vendor/three/build/three.module.js",
+          "three/addons/": "./vendor/three/examples/jsm/"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <svg class="definitions" aria-hidden="true">
+      <defs>
+        <symbol id="logo" viewBox="0 0 36 36">
+          <path
+            d="m18 2 15 8.5v15L18 34 3 25.5v-15L18 2Zm0 5.2L7.8 13v9.9L18 28.7l10.2-5.8V13L18 7.2Zm-7.3 7.5 7.3-4.1 7.3 4.1-7.3 4.2-7.3-4.2Zm0 4.5 5.5 3.2v3l-5.5-3.2v-3Zm9.1 3.2 5.5-3.2v3l-5.5 3.2v-3Z"
+            fill="currentColor"
+          />
+        </symbol>
+        <symbol id="wave" viewBox="0 0 24 24">
+          <path d="M3 10v4m4-7v10m5-15v20m5-16v12m4-8v4" />
+        </symbol>
+        <symbol id="arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6" /></symbol>
+        <symbol id="orbit" viewBox="0 0 24 24">
+          <ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(-26 12 12)" />
+          <circle cx="12" cy="12" r="5" />
+        </symbol>
+        <symbol id="pulse" viewBox="0 0 24 24"><path d="M1 13h6l3-9 4 16 3-9 2 2h4" /></symbol>
+        <symbol id="down" viewBox="0 0 16 16"><path d="m3 6 5 5 5-5" /></symbol>
+      </defs>
+    </svg>
+    <header class="top">
+      <div class="identity">
+        <svg aria-hidden="true"><use href="#logo" /></svg><strong>Field Assembly</strong>
+      </div>
+      <div class="breadcrumb"><a href="../../">Diorama archive</a><span>/</span><b>30.12</b></div>
+      <button class="sound" id="sound" aria-pressed="false">
+        <svg><use href="#wave" /></svg><span>Sound off</span>
+      </button>
+    </header>
+    <main>
+      <section class="exhibit" aria-label="Interactive workstation exhibit">
+        <div class="viewport" id="viewport">
+          <canvas
+            id="scene"
+            aria-label="Orbitable glass GPU workstation with a living radiator deck"
+          ></canvas>
+        </div>
+        <div class="intro">
+          <div class="eyebrow"><i></i> Computational ecology</div>
+          <h1>Tensor<br /><em>Terrarium</em></h1>
+          <p>Four copper waterblocks and a living moss bed share one glass cooling loop.</p>
+        </div>
+        <div class="telemetry">
+          <h2><span class="status-dot"></span>Live telemetry</h2>
+          <div class="meters">
+            <div>
+              <span>GPU load</span><strong><b id="load">14</b><small>%</small></strong
+              ><svg class="spark" viewBox="0 0 70 16"><path id="spark-load" /></svg>
+            </div>
+            <div>
+              <span>Coolant</span><strong><b id="temp">29</b><small>°C</small></strong
+              ><svg class="spark" viewBox="0 0 70 16"><path id="spark-temp" /></svg>
+            </div>
+            <div>
+              <span>Fan speed</span><strong><b id="rpm">683</b><small>RPM</small></strong>
+            </div>
+            <div>
+              <span>Loop flow</span><strong><b id="flow">1.14</b><small>L/min</small></strong>
+            </div>
+          </div>
+        </div>
+        <div class="figure"><span class="cross"></span><span id="figure">Fig. 01 / 04</span></div>
+        <div class="orbit-hint">
+          <svg><use href="#orbit" /></svg><span>Drag to orbit</span><i></i
+          ><span id="zoom-hint">Scroll to zoom</span>
+        </div>
+        <p class="failure" role="alert" hidden></p>
+      </section>
+      <section class="console" aria-label="Exhibit controls">
+        <div class="stations">
+          <h2>Inspection stations</h2>
+          <div class="station-list" role="group" aria-label="Camera station">
+            <button data-view="0" aria-label="Glass Chassis Overview" aria-pressed="true">
+              <small>01</small>Glass chassis
+            </button>
+            <button data-view="1" aria-label="4xGPU Copper Waterblocks" aria-pressed="false">
+              <small>02</small>Waterblocks
+            </button>
+            <button data-view="2" aria-label="Coolant Helix Reservoir" aria-pressed="false">
+              <small>03</small>Helix reservoir
+            </button>
+            <button data-view="3" aria-label="Terrarium Moss Deck" aria-pressed="false">
+              <small>04</small>Moss deck
+            </button>
+          </div>
+        </div>
+        <div class="operations">
+          <div class="select-field">
+            <label for="workload">Workload mode</label>
+            <div>
+              <select id="workload">
+                <option value="idle">Idle Coolant</option>
+                <option value="prefill">Q4_K Prefill Burst</option>
+                <option value="sass">SM86 SASS Max Load</option>
+                <option value="night">Night Ambient</option></select
+              ><svg><use href="#down" /></svg>
+            </div>
+          </div>
+          <fieldset class="coolants">
+            <legend>Coolant glow</legend>
+            <div>
+              <button
+                data-color="cyan"
+                aria-label="Cryo Cyan"
+                aria-pressed="true"
+                title="Cryo Cyan"
+              >
+                <i></i>
+              </button>
+              <button
+                data-color="amber"
+                aria-label="Plasma Amber"
+                aria-pressed="false"
+                title="Plasma Amber"
+              >
+                <i></i>
+              </button>
+              <button
+                data-color="emerald"
+                aria-label="Emerald Bio"
+                aria-pressed="false"
+                title="Emerald Bio"
+              >
+                <i></i>
+              </button>
+              <span id="color-name">Cryo Cyan</span>
+            </div>
+          </fieldset>
+          <button class="benchmark" id="benchmark">
+            <svg><use href="#pulse" /></svg><span>Trigger benchmark spike</span
+            ><svg><use href="#arrow" /></svg>
+          </button>
+        </div>
+      </section>
+    </main>
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>
