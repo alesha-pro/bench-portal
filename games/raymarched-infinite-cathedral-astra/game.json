@@ -1,0 +1,11 @@
+{
+  "slug": "raymarched-infinite-cathedral-astra",
+  "title": "Infinite SDF Cathedral of Light",
+  "category": "visuals",
+  "model": "GPT-6.2-Astra xhigh",
+  "summary": "Glide beneath Gothic vaults as stained glass casts colored shafts over marble and a floating fractal reliquary.",
+  "description": "A repeating cathedral built from signed distance fields in a WebGL2 fragment shader. Four light studies change the stained glass, stone and suspended reliquary. Orbit the altar or follow the nave with an optional synthesized pipe organ.",
+  "accent": "#d7ac74",
+  "tags": ["GLSL", "WebGL2", "Raymarching", "Fractal", "Procedural"],
+  "cover": "cover.webp"
+}

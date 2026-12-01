@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#131411" />
+    <title>Infinite SDF Cathedral of Light | Vesper</title>
+    <link rel="icon" href="./rose.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+      <symbol id="sound-off" viewBox="0 0 24 24">
+        <path d="M3 9h4l5-4v14l-5-4H3zM16 9l5 6m0-6-5 6" />
+      </symbol>
+      <symbol id="sound-on" viewBox="0 0 24 24">
+        <path d="M3 9h4l5-4v14l-5-4H3zM16 8q5 4 0 8m3-11q7 7 0 14" />
+      </symbol>
+      <symbol id="sliders" viewBox="0 0 24 24">
+        <path d="M3 7h5m4 0h9M3 17h11m4 0h3" />
+        <circle cx="10" cy="7" r="2" />
+        <circle cx="16" cy="17" r="2" />
+      </symbol>
+      <symbol id="glide" viewBox="0 0 24 24">
+        <path d="m3 10 17-6-6 17-3-8zM11 13l9-9" />
+      </symbol>
+      <symbol id="orbit" viewBox="0 0 24 24">
+        <ellipse cx="12" cy="12" rx="10" ry="5" transform="rotate(-35 12 12)" />
+        <circle cx="12" cy="12" r="1.5" />
+      </symbol>
+      <symbol id="pause" viewBox="0 0 24 24">
+        <path d="M8 5v14m8-14v14" stroke-width="3" />
+      </symbol>
+      <symbol id="play" viewBox="0 0 24 24">
+        <path d="m7 4 12 8-12 8z" />
+      </symbol>
+      <symbol id="reset" viewBox="0 0 24 24">
+        <path d="M4 10a8 8 0 1 1 1 7M4 4v6h6" />
+      </symbol>
+      <symbol id="close" viewBox="0 0 24 24">
+        <path d="m6 6 12 12M18 6 6 18" />
+      </symbol>
+    </svg>
+    <header class="masthead">
+      <a class="brand" href="../../" aria-label="Vesper, return to Bench Portal"
+        ><img src="./rose.svg" alt="" />Vesper</a
+      >
+      <span class="collection">Digital art collection</span>
+      <nav aria-label="Exhibit controls">
+        <button id="audio" aria-pressed="false" aria-label="Enable organ sound">
+          <svg><use href="#sound-off" /></svg><span>Sound off</span>
+        </button>
+        <button id="settings" aria-expanded="false" aria-controls="panel">
+          <svg><use href="#sliders" /></svg><span>Controls</span>
+        </button>
+      </nav>
+    </header>
+    <main>
+      <section class="stage" aria-label="Cathedral viewport">
+        <canvas
+          id="nave"
+          tabindex="0"
+          aria-label="Cathedral. Drag to orbit the altar and scroll to change distance. Arrow keys rotate in free orbit."
+        ></canvas>
+        <div class="shade"></div>
+        <div class="stage-stamp">
+          <span class="rule"></span> Architectural study <b>/</b> 01
+        </div>
+        <div class="telemetry">
+          <i></i><span id="live">Live</span><b>/</b><span id="fps">GLSL</span>
+        </div>
+        <div class="caption">
+          <p class="eyebrow">
+            <span class="diamond"></span> Infinite SDF series
+          </p>
+          <h1>Cathedral <em>of Light</em></h1>
+          <p class="material">Raymarched in real time <b>·</b> Pure GLSL</p>
+        </div>
+        <div class="camera">
+          <div role="group" aria-label="Camera mode">
+            <button id="glide-mode" aria-pressed="true">
+              <svg><use href="#glide" /></svg>Auto glide
+            </button>
+            <button id="orbit-mode" aria-pressed="false">
+              <svg><use href="#orbit" /></svg>Free orbit
+            </button>
+          </div>
+          <button
+            id="transport"
+            class="icon-button"
+            aria-label="Pause motion"
+            title="Pause motion"
+            aria-pressed="false"
+          >
+            <svg><use href="#pause" /></svg>
+          </button>
+        </div>
+        <p id="error" role="alert" hidden></p>
+        <aside id="panel" aria-labelledby="panel-title" hidden>
+          <div class="panel-head">
+            <h2 id="panel-title">Scene controls</h2>
+            <button
+              id="close-panel"
+              class="icon-button"
+              aria-label="Close controls"
+            >
+              <svg><use href="#close" /></svg>
+            </button>
+          </div>
+          <div class="field">
+            <label for="speed">Glide speed</label
+            ><output for="speed" id="speed-value"></output
+            ><input
+              type="range"
+              id="speed"
+              min="0.1"
+              max="2"
+              step="0.05"
+              value="0.55"
+            />
+          </div>
+          <div class="field">
+            <label for="dust">Volumetric dust</label
+            ><output for="dust" id="dust-value"></output
+            ><input
+              type="range"
+              id="dust"
+              min="0"
+              max="1"
+              step="0.01"
+              value="0.6"
+            />
+          </div>
+          <div class="field">
+            <label for="fold">Fractal fold</label
+            ><output for="fold" id="fold-value"></output
+            ><input
+              type="range"
+              id="fold"
+              min="0"
+              max="1"
+              step="0.01"
+              value="0.5"
+            />
+          </div>
+          <label class="quality" for="quality"
+            >Render resolution<select id="quality">
+              <option value="auto">Auto 60 FPS</option>
+              <option value="1">Full</option>
+              <option value="0.75">Three quarters</option>
+              <option value="0.5">Half</option>
+            </select></label
+          >
+          <button id="reset-scene">
+            <svg><use href="#reset" /></svg>Reset scene
+          </button>
+        </aside>
+      </section>
+      <section class="studies" aria-labelledby="studies-title">
+        <div class="section-name">
+          <p class="eyebrow">Presets</p>
+          <h2 id="studies-title">Light studies</h2>
+        </div>
+        <div id="themes" role="group" aria-label="Illumination presets"></div>
+      </section>
+    </main>
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>
