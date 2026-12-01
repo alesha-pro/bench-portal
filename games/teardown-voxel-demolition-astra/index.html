@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#161a19">
+<title>Voxel Demolition &amp; Fire Propagation Lab</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="./lab.css">
+</head>
+<body>
+<header class="mast">
+  <div class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><path fill="#ff7847" d="m2 11 15-9 7 4-15 9zM2 14l7 4v16l-7-4zm10 2 15-9 8 5-15 9zm0 4 7 4v14l-7-4zm10 3 15-9v8l-15 9zm0 11 7-4v4l-7 4z"/></svg><span>Fracture<span class="brand-muted">Lab</span></span></div>
+  <span class="mast-detail">Voxel destruction sandbox</span>
+  <div class="mast-right"><span class="live"><i></i> Live simulation</span><button id="audio" aria-pressed="false" title="Toggle simulation audio">Sound off</button></div>
+</header>
+<main>
+  <section class="workspace" aria-label="Interactive specimen">
+    <div class="viewport" id="viewport">
+      <canvas id="scene" tabindex="0" aria-label="3D voxel model. Click or tap to apply a tool, drag to orbit, use arrow keys to rotate and Enter to use the tool at the center."></canvas>
+      <div class="identity"><div class="overline"><span class="chip" id="fig">FIG. 01</span><span>Test specimen</span></div><h1 id="title">Northpoint Light</h1><p id="detail">Coastal brick lighthouse &amp; wooden pier</p></div>
+      <svg class="registration" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 1v8m0 14v8M1 16h8m14 0h8"/><circle cx="16" cy="16" r="5"/></svg>
+      <div class="aim" hidden id="aim"></div>
+      <div id="message" class="message" role="status"></div>
+      <div class="view-bottom"><div class="gesture"><span id="gestureIcon"></span><span id="gestureText">Click to deploy <b>·</b> Drag to orbit</span></div><div class="view-buttons"><button id="out" aria-label="Zoom out" title="Zoom out"></button><button id="in" aria-label="Zoom in" title="Zoom in"></button><button id="home" aria-label="Restore camera" title="Restore camera"></button></div></div>
+    </div>
+    <div class="telemetry" aria-label="Live physics statistics">
+      <div><span><i class="key intact"></i>Intact voxels</span><strong id="intact">0</strong></div>
+      <div><span><i class="key debris"></i>Debris</span><strong id="debris">0</strong></div>
+      <div><span><i class="key burning"></i>Burning</span><strong id="burning">0</strong></div>
+      <div><span><i class="key collapsed"></i>Collapsed</span><strong id="collapsed">0</strong></div>
+    </div>
+  </section>
+  <aside class="panel">
+    <section class="library"><h2><span class="section-icon" id="libraryIcon"></span>Specimen library</h2>
+      <div class="specimens" id="specimens" role="group" aria-label="Select a specimen"></div>
+    </section>
+    <section class="rack"><h2><span class="section-icon" id="rackIcon"></span>Tool rack</h2>
+      <div class="tools" id="tools" role="group" aria-label="Demolition tools"></div>
+      <div class="tool-note" id="toolNote"></div>
+    </section>
+    <section class="controls"><h2><span class="section-icon" id="controlIcon"></span>Simulation</h2>
+      <div class="integrity"><span>Structural integrity</span><strong id="percent">100%</strong></div><div class="meter"><div id="meterFill"></div></div>
+      <div class="actions"><button id="undo" disabled>Undo</button><button id="reset">Rebuild</button></div>
+    </section>
+  </aside>
+</main>
+<script type="module" src="./lab.js"></script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+{
+  "slug": "teardown-voxel-demolition-astra",
+  "title": "Voxel Demolition & Fire Propagation Lab",
+  "category": "visuals",
+  "model": "GPT-6.2-Astra xhigh",
+  "summary": "Carve, cut and ignite three miniature voxel structures in an interactive demolition lab.",
+  "description": "Orbit a coastal lighthouse, a steel arch bridge or a timber pagoda. Breach charges scatter debris, a plasma cutter severs supports and fire travels through connected flammable blocks. Detached sections topple as rigid clusters. Undo a tool action or rebuild the specimen for another experiment.",
+  "accent": "#ff824e",
+  "tags": ["Three.js", "WebGL2", "Voxel", "Physics", "Sandbox"],
+  "cover": "cover.webp"
+}
