@@ -1,0 +1,12 @@
+{
+  "slug": "raptor-3-cutaway-astra63",
+  "title": "Raptor 3 Methalox Engine Cutaway",
+  "category": "showcases",
+  "model": "GPT-6.3-Astra persistent",
+  "version": "December 2026",
+  "summary": "Inspect a real-time cutaway of SpaceX's Raptor 3 full-flow staged combustion rocket engine with glowing preburners and Mach-diamond exhaust.",
+  "description": "Interactive Three.js WebGL2 cutaway study of a full-flow staged-combustion methalox rocket engine built autonomously in GPT-6.3-Astra persistent mode. Orbit freely, slice into the turbopumps, injector plate and regenerative cooling channels, throttle the engine and watch the supersonic Mach-diamond plume respond in real time.",
+  "accent": "#9b6bff",
+  "tags": ["Three.js", "WebGL", "GLSL", "Cutaway", "Aerospace"],
+  "cover": "cover.webp"
+}

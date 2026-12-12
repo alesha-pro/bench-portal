@@ -1,0 +1,12 @@
+{
+  "slug": "ai-supercomputer-quantum-zoom-astra63",
+  "title": "Powers of Ten: Inside an AI Supercomputer",
+  "category": "visuals",
+  "model": "GPT-6.3-Astra persistent",
+  "version": "V2 · December 2026",
+  "summary": "Zoom continuously 100 billion x in one camera shot from a liquid-cooled AI rack down through HBM3e, tensor cores, 2nm GAAFET and quantum tunneling.",
+  "description": "True single-camera continuous optical zoom spanning eleven orders of magnitude (10 m to 1 A) with zero portals or crossfade cuts, built in Three.js and WebGL2 by GPT-6.3-Astra in persistent mode. Fly from a liquid-cooled AI compute rack into a blade, dual GPU and 12-Hi HBM3e interposer, 12-layer copper interconnect canyon, 2nm gate-all-around nanosheet transistor, silicon crystal lattice and 3D quantum tunneling, with an embedded ACE Music V1 Flash soundtrack.",
+  "accent": "#57f7eb",
+  "tags": ["Three.js", "WebGL", "GLSL", "Continuous Zoom", "Hardware", "Quantum"],
+  "cover": "cover.webp"
+}
