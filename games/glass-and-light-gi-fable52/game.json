@@ -1,0 +1,20 @@
+{
+  "slug": "glass-and-light-gi-fable52",
+  "title": "Glass & Light: Radiance (Fable 5.2)",
+  "category": "visuals",
+  "model": "Claude Fable 5.2 high",
+  "version": "December 2026",
+  "summary": "Move a light around a faceted crystal vase in a 640x360 splat studio with real-time 3D global illumination and spectral caustics.",
+  "description": "Same WebGL2 Global Illumination prompt built by Claude Fable 5.2 (high) in Perplexity Computer for a direct comparison with GPT-6.3-Astra. Constructed from 65,460 oriented 3D Gaussian splats, an analytic diamond-cut crystal vase with 7-wavelength Cauchy dispersion, 120,400 GPU photon-splatted caustics injected into a 64 x 40 x 64 3D radiance volume, and a screen-space hemisphere GI pass. Drag to orbit the light, scroll to focus, press 1, 2 or 3 for color temperature presets, S for window-sun gobo shadows, W to toggle water, G to cycle Full / Indirect / Direct GI, and P to switch between the 64-color Oklab Bayer pixel mode and unquantized HDR.",
+  "accent": "#d9924c",
+  "tags": [
+    "Pixel art",
+    "Global Illumination",
+    "Gaussian splats",
+    "WebGL2",
+    "Spectral Caustics",
+    "Interactive light",
+    "GLSL"
+  ],
+  "cover": "cover.webp"
+}

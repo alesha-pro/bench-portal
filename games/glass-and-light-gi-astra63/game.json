@@ -1,0 +1,20 @@
+{
+  "slug": "glass-and-light-gi-astra63",
+  "title": "Glass & Light: Radiance",
+  "category": "visuals",
+  "model": "GPT-6.3-Astra persistent",
+  "version": "December 2026",
+  "summary": "Move a beam through cut crystal and watch the colors spill across linen, fruit and gilded books.",
+  "description": "A 640 x 360 still life built from oriented Gaussian splats and a ray-traced crystal vase. Each frame, 129,024 photon paths in seven wavelength bands feed both the visible caustics and a 3D radiance field. Two diffuse bounces and a screen-space hemisphere pass light the shadows. Drag to move the light, scroll to focus, and press 1, 2 or 3 for candlelight, a studio lamp or daylight. S switches to window light, W adds or removes water, G isolates indirect or direct light, and P switches between a 64-color Oklab palette and unquantized filmic color.",
+  "accent": "#69d6c8",
+  "tags": [
+    "Pixel art",
+    "Global Illumination",
+    "Gaussian splats",
+    "WebGL2",
+    "Spectral Caustics",
+    "Interactive light",
+    "GLSL"
+  ],
+  "cover": "cover.webp"
+}
