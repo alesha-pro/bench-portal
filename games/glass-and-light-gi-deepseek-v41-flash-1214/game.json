@@ -1,0 +1,21 @@
+{
+  "slug": "glass-and-light-gi-deepseek-v41-flash-1214",
+  "title": "Glass & Light: Radiance (DeepSeek-V4.1-Flash-1214)",
+  "category": "visuals",
+  "model": "DeepSeek-V4.1-Flash-1214 max",
+  "version": "December 2026",
+  "summary": "Move a light around a faceted glass flower vase in a 640x360 WebGL2 splat studio with real-time multi-bounce GI and 7-band Cauchy dispersion.",
+  "description": "Same WebGL2 Global Illumination prompt built by DeepSeek-V4.1-Flash-1214 (MIT open weights, 16B active decode, effort=max in DSH) for a direct 3-way comparison with GPT-6.3-Astra and Claude Fable 5.2. Constructed in a single 193 KB offline HTML file with zero external references: oriented 3D Gaussian splats, a cut-glass lathe vase with Beer-Lambert absorption and 7-wavelength Cauchy dispersion, 126,000 photon-traced caustics per frame injected into a 64 x 40 x 64 3D radiance volume plus hybrid SSGI, PCSS soft shadows, and half-res volumetric dust scattering. Drag to move the light, scroll to focus, press 1/2/3 for warmth presets, S for window sun, W for water, G for Full / Indirect / Direct GI proof, and P for unquantized HDR.",
+  "accent": "#d9924c",
+  "tags": [
+    "Pixel art",
+    "Global Illumination",
+    "Gaussian splats",
+    "WebGL2",
+    "Spectral Caustics",
+    "Interactive light",
+    "GLSL",
+    "Open Weights"
+  ],
+  "cover": "cover.webp"
+}
