@@ -1,0 +1,12 @@
+{
+  "slug": "fold-here-astra63",
+  "title": "FOLD-HERE",
+  "category": "action-sandbox",
+  "model": "GPT-6.3-Astra",
+  "version": "December 2026",
+  "summary": "Fold the paper map in your hands and the actual 3D city folds with it to cross rooftops.",
+  "description": "Fold the paper map in your hands and the actual 3D city folds with it to cross rooftops and deliver a package. Press E to drop off the package. Single offline HTML file.",
+  "accent": "#38bdf8",
+  "tags": ["Three.js", "WebGL", "Puzzle", "Action", "Single-File"],
+  "cover": "cover.webp"
+}

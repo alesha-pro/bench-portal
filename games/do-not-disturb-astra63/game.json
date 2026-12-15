@@ -1,0 +1,12 @@
+{
+  "slug": "do-not-disturb-astra63",
+  "title": "DO-NOT-DISTURB",
+  "category": "action-sandbox",
+  "model": "GPT-6.3-Astra",
+  "version": "December 2026",
+  "summary": "Bike delivery game where you sneak past a giant sleeping cat under a passing tram.",
+  "description": "Bike delivery game where you sneak past a giant sleeping cat under a passing tram. Press B for the bike bell, Q to look at the cat, and E to deliver. Single offline HTML file.",
+  "accent": "#f59e0b",
+  "tags": ["Three.js", "WebGL", "Stealth", "Delivery", "Single-File"],
+  "cover": "cover.webp"
+}

@@ -1,0 +1,12 @@
+{
+  "slug": "world-in-reverse-astra63",
+  "title": "WORLD-IN-REVERSE",
+  "category": "racing",
+  "model": "GPT-6.3-Astra",
+  "version": "December 2026",
+  "summary": "Racing game where you rewind a collapsing bridge while your car keeps going full speed.",
+  "description": "Racing game where you rewind a collapsing bridge while your car keeps going full speed. Hold Space to rewind the bridge and press P for replay. Single offline HTML file.",
+  "accent": "#f97316",
+  "tags": ["Three.js", "WebGL", "Racing", "Time Rewind", "Single-File"],
+  "cover": "cover.webp"
+}

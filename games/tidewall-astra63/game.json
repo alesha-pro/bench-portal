@@ -1,0 +1,12 @@
+{
+  "slug": "tidewall-astra63",
+  "title": "TIDEWALL",
+  "category": "racing",
+  "model": "GPT-6.3-Astra",
+  "version": "December 2026",
+  "summary": "Drive a speedboat up a vertical wall of water next to a container ship.",
+  "description": "Drive a speedboat up a vertical wall of water next to a container ship. Hold Space to stay on the wall, press C for cockpit view, and press P for replay. Single offline HTML file.",
+  "accent": "#22d3ee",
+  "tags": ["Three.js", "WebGL", "Racing", "Boat", "Single-File"],
+  "cover": "cover.webp"
+}
