@@ -1,0 +1,18 @@
+{
+  "slug": "blackout-protocol-sector9-minimax-m4",
+  "title": "BLACKOUT PROTOCOL: SECTOR-9",
+  "category": "action-sandbox",
+  "model": "MiniMax M4",
+  "version": "December 2026",
+  "summary": "7-room retro pixel-art action game built in a single HTML file.",
+  "description": "Seven-room retro pixel-art action game running on a 480x270 software framebuffer with Bayer-dithered lighting, four mood palettes, grappling hook, wall jumps, dash, and procedural audio in a single HTML file.",
+  "accent": "#2ad0e0",
+  "tags": [
+    "Pixel art",
+    "Action",
+    "Platformer",
+    "Canvas",
+    "Single-File"
+  ],
+  "cover": "cover.webp"
+}

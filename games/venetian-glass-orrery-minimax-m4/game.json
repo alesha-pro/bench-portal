@@ -1,0 +1,18 @@
+{
+  "slug": "venetian-glass-orrery-minimax-m4",
+  "title": "The Venetian Glass Orrery",
+  "category": "showcases",
+  "model": "MiniMax M4",
+  "version": "December 2026",
+  "summary": "Murano blown-glass and brass clockwork orrery observatory in real-time 3D.",
+  "description": "Interactive Three.js 3D showcase of a Murano blown-glass and brass clockwork orrery observatory with rotating planetary arms, refractive glass spheres, and atmospheric lighting.",
+  "accent": "#60a5fa",
+  "tags": [
+    "Three.js",
+    "WebGL",
+    "Orrery",
+    "Glass",
+    "Clockwork"
+  ],
+  "cover": "cover.webp"
+}

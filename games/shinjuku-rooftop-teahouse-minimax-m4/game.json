@@ -1,0 +1,18 @@
+{
+  "slug": "shinjuku-rooftop-teahouse-minimax-m4",
+  "title": "Shinjuku Rooftop Teahouse",
+  "category": "visuals",
+  "model": "MiniMax M4",
+  "version": "December 2026",
+  "summary": "Rain-slicked neon Tokyo rooftop teahouse and lantern alley in Three.js.",
+  "description": "Interactive Three.js diorama of a rain-slicked neon Tokyo rooftop teahouse and lantern alley with glowing signage, falling rain, and atmospheric bloom.",
+  "accent": "#f43f5e",
+  "tags": [
+    "Three.js",
+    "WebGL",
+    "Neon",
+    "Diorama",
+    "Rain"
+  ],
+  "cover": "cover.webp"
+}

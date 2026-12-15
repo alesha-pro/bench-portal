@@ -1,0 +1,18 @@
+{
+  "slug": "kintsugi-horizon-minimax-m4",
+  "title": "Kintsugi Horizon",
+  "category": "visuals",
+  "model": "MiniMax M4",
+  "version": "December 2026",
+  "summary": "Porcelain and molten-gold kintsugi zen sand garden with shifting lighting presets.",
+  "description": "Real-time Three.js porcelain and molten-gold kintsugi zen sand garden with raked ripples, glowing gold seams, and interactive lighting presets.",
+  "accent": "#d97706",
+  "tags": [
+    "Three.js",
+    "WebGL",
+    "Zen Garden",
+    "Kintsugi",
+    "Lighting"
+  ],
+  "cover": "cover.webp"
+}

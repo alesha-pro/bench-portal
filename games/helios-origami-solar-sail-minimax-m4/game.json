@@ -1,0 +1,18 @@
+{
+  "slug": "helios-origami-solar-sail-minimax-m4",
+  "title": "Helios Origami Solar Sail",
+  "category": "showcases",
+  "model": "MiniMax M4",
+  "version": "December 2026",
+  "summary": "Orbital dawn origami solar sail unfolding like a mechanical flower in Three.js.",
+  "description": "Interactive Three.js 3D showcase of a gold-Kapton origami solar sail unfurling like a mechanical flower above orbital dawn with real-time bloom and orbit controls.",
+  "accent": "#eab308",
+  "tags": [
+    "Three.js",
+    "WebGL",
+    "Origami",
+    "Space",
+    "Kinetic"
+  ],
+  "cover": "cover.webp"
+}

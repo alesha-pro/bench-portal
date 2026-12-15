@@ -1,0 +1,18 @@
+{
+  "slug": "solaris-rose-cathedral-minimax-m4",
+  "title": "Solaris Rose Cathedral",
+  "category": "visuals",
+  "model": "MiniMax M4",
+  "version": "December 2026",
+  "summary": "Gothic cathedral with a giant rotating stained-glass rose window casting real-time colored light across the stone floor.",
+  "description": "Real-time Three.js gothic cathedral featuring a kinetic rotating stained-glass rose window that projects shifting colored light shafts and caustics across the stone nave.",
+  "accent": "#f59e0b",
+  "tags": [
+    "Three.js",
+    "WebGL",
+    "Cathedral",
+    "Lighting",
+    "Shaders"
+  ],
+  "cover": "cover.webp"
+}

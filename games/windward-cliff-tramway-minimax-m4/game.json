@@ -1,0 +1,18 @@
+{
+  "slug": "windward-cliff-tramway-minimax-m4",
+  "title": "Windward Cliff Tramway",
+  "category": "visuals",
+  "model": "MiniMax M4",
+  "version": "December 2026",
+  "summary": "Studio Ghibli-inspired cliffside windmill bakery and tramway island in Three.js.",
+  "description": "Interactive Three.js 3D diorama of a cliffside windmill bakery and aerial tramway island inspired by Studio Ghibli, with rotating sails, atmospheric bloom, and orbit controls.",
+  "accent": "#38bdf8",
+  "tags": [
+    "Three.js",
+    "WebGL",
+    "Diorama",
+    "Windmill",
+    "Interactive"
+  ],
+  "cover": "cover.webp"
+}

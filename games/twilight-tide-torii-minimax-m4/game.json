@@ -1,0 +1,18 @@
+{
+  "slug": "twilight-tide-torii-minimax-m4",
+  "title": "Twilight Tide Torii",
+  "category": "visuals",
+  "model": "MiniMax M4",
+  "version": "December 2026",
+  "summary": "Flooded torii shrine at dusk with neon jellyfish under the boardwalk, rising paper lanterns, and lighting presets.",
+  "description": "Interactive Three.js flooded torii shrine at dusk featuring bioluminescent jellyfish beneath the wooden boardwalk, drifting paper lanterns, water reflections, and switchable lighting presets.",
+  "accent": "#ec4899",
+  "tags": [
+    "Three.js",
+    "WebGL",
+    "Bioluminescence",
+    "Shrine",
+    "Lighting"
+  ],
+  "cover": "cover.webp"
+}
