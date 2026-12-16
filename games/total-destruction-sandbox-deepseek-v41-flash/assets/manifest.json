@@ -1,0 +1,7 @@
+{
+  "vehicle": true,
+  "building": true,
+  "shards": true,
+  "textures": true,
+  "city": true
+}
