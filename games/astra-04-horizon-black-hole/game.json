@@ -1,0 +1,19 @@
+{
+  "slug": "astra-04-horizon-black-hole",
+  "title": "Horizon: Neon Black Hole",
+  "category": "visuals",
+  "model": "GPT-6.3-Astra",
+  "version": "December 2026",
+  "summary": "A 53-second continuous ascent from a rain-slicked neon street as a growing black hole pulls an entire skyline into its accretion ring.",
+  "description": "Real-time WebGL2 and Three.js cinematic short (Gorizont, 53s) with procedural stereo Web Audio. Starts on wet asphalt reflecting neon signs and reverse rain, then follows thousands of towers tearing upward into relativistic light streams around a photon ring. Controls: Space or click to pause, R to restart, H for telemetry.",
+  "accent": "#f43f5e",
+  "tags": [
+    "Three.js",
+    "WebGL",
+    "GLSL",
+    "Cinematic",
+    "Web Audio",
+    "Cyberpunk"
+  ],
+  "cover": "cover.webp"
+}

@@ -1,0 +1,19 @@
+{
+  "slug": "astra-02-cat-planet",
+  "title": "Cat Planet: Orbit of Sleep",
+  "category": "visuals",
+  "model": "GPT-6.3-Astra",
+  "version": "December 2026",
+  "summary": "A 54-second orbital flight over swaying fur plains that pull back to reveal a sleeping ginger cat curled around a star.",
+  "description": "Real-time WebGL2 and Three.js cinematic short (Kot-Planeta, 54s) with procedural stereo Web Audio. Opens across wind-swept golden fur like a meadow at dawn, ascends past towering ears into deep space, and closes inside a dilated cat pupil reflecting a spiral galaxy. Controls: Space or click to pause, R to restart, H for telemetry.",
+  "accent": "#fb923c",
+  "tags": [
+    "Three.js",
+    "WebGL",
+    "GLSL",
+    "Cinematic",
+    "Web Audio",
+    "Space"
+  ],
+  "cover": "cover.webp"
+}

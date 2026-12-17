@@ -1,0 +1,19 @@
+{
+  "slug": "astra-09-ocean-wall",
+  "title": "The Ocean Rises as a Wall",
+  "category": "visuals",
+  "model": "GPT-6.3-Astra",
+  "version": "December 2026",
+  "summary": "A 54-second continuous rise along a towering vertical wall of ocean filled with whales before curving into a glowing water planet.",
+  "description": "Real-time WebGL2 and Three.js cinematic short (Okean Vstayot Stenoy, 54s) with synthesized stereo Web Audio. Lifts from a twilight shoreline past a lone figure standing beneath a sheer vertical sea wall of swimming whales, then sweeps beyond the atmosphere to reveal the entire ocean as a sphere in space. Controls: Space or click to pause, R to restart, H for telemetry.",
+  "accent": "#06b6d4",
+  "tags": [
+    "Three.js",
+    "WebGL",
+    "GLSL",
+    "Cinematic",
+    "Web Audio",
+    "Ocean"
+  ],
+  "cover": "cover.webp"
+}

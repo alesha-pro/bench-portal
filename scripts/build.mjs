@@ -61,6 +61,9 @@ await Promise.all([
   cp(path.join(root, "styles.css"), path.join(output, "styles.css")),
   cp(path.join(root, "src"), path.join(output, "src"), { recursive: true }),
   cp(path.join(root, "assets"), path.join(output, "assets"), { recursive: true }),
+  cp(path.join(root, "astra-10-scenes"), path.join(output, "astra-10-scenes"), {
+    recursive: true,
+  }),
   cp(gamesRoot, path.join(output, "games"), { recursive: true }),
   writeFile(path.join(output, ".nojekyll"), ""),
   writeFile(

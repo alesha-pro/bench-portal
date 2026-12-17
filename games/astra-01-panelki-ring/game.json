@@ -1,0 +1,19 @@
+{
+  "slug": "astra-01-panelki-ring",
+  "title": "Ringway: Orbital Panel Blocks",
+  "category": "visuals",
+  "model": "GPT-6.3-Astra",
+  "version": "December 2026",
+  "summary": "A 54-second continuous camera climb from a snowy Soviet panel-block courtyard up to an orbital ring habitat.",
+  "description": "Real-time WebGL2 and Three.js cinematic short (Koltsevaya, 54s) with synthesized stereo Web Audio. Begins inside a winter panel-block courtyard and rises continuously until the streets curve overhead into a spinning orbital ring station. Controls: Space or click to pause, R to restart, H for telemetry.",
+  "accent": "#f59e0b",
+  "tags": [
+    "Three.js",
+    "WebGL",
+    "GLSL",
+    "Cinematic",
+    "Web Audio",
+    "Sci-Fi"
+  ],
+  "cover": "cover.webp"
+}

@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+ <meta charset="utf-8">
+ <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+ <meta name="theme-color" content="#000000">
+ <title>VI. Собор, который растёт как плесень</title>
+ <link rel="icon" href="data:,">
+ <link rel="stylesheet" href="./screen.css">
+ <script type="importmap">{"imports":{"three":"./lib/three.js"}}</script>
+ <script>if(/[?&](t|capture)=/.test(location.search)) document.documentElement.className='fixed'</script>
+</head>
+<body>
+ <canvas aria-label="Собор, который растёт как плесень. Один непрерывный пролёт"></canvas>
+ <main>
+  <div class="intro">
+   <p>VI &nbsp; / &nbsp; 00:54</p>
+   <h1>Собор</h1>
+   <p class="sub">который растёт как плесень</p>
+   <button type="button" disabled>
+    <svg width="46" height="46" viewBox="0 0 46 46" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="23" cy="23" r="22"/><path fill="currentColor" stroke="none" d="M19 15.5 31 23 19 30.5Z"/></svg>
+    <span aria-live="polite">Загрузка</span>
+   </button>
+   <p role="alert" hidden></p>
+  </div>
+ </main>
+ <output hidden></output>
+ <script type="module">
+   import('./main.js').catch(error=>{
+     console.error(error);
+     const note=document.querySelector('[role=alert]');
+     note.hidden=false;
+     note.textContent='Не удалось подготовить сцену. Проверьте поддержку WebGL 2 и обновите страницу.';
+     document.querySelector('button').hidden=true;
+   });
+ </script>
+</body>
+</html>

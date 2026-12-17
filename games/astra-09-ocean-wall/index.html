@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#010509">
+  <title>Океан встаёт стеной</title>
+  <link rel="icon" href="data:,">
+  <style>
+    @font-face{font-family:Cormorant;src:url(./fonts/cormorant-garamond-cyrillic-500-normal.woff2) format('woff2');font-display:swap;font-weight:500;unicode-range:U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+    @font-face{font-family:Cormorant;src:url(./fonts/cormorant-garamond-latin-500-normal.woff2) format('woff2');font-display:swap;font-weight:500;unicode-range:U+0000-00FF,U+2000-206F}
+    @font-face{font-family:Manrope;src:url(./fonts/manrope-cyrillic-500-normal.woff2) format('woff2');font-display:swap;font-weight:500;unicode-range:U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+    @font-face{font-family:Manrope;src:url(./fonts/manrope-latin-500-normal.woff2) format('woff2');font-display:swap;font-weight:500;unicode-range:U+0000-00FF,U+2000-206F}
+    :root{color-scheme:dark;--salt:#fff6e8;--abyss:#010408;--ivory:#ffefd4;--serif:Cormorant,Georgia,serif}
+    *{box-sizing:border-box}
+    html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--abyss);color:var(--salt);font:15px/1.35 system-ui,sans-serif}
+    main{height:100%;display:grid;place-items:center;isolation:isolate}
+    canvas{display:block;width:min(100vw,177.77778vh);height:auto;aspect-ratio:16/9;background:#02070c;}
+    #cover{position:absolute;inset:0;margin:auto;width:min(100vw,177.77778vh);height:auto;aspect-ratio:16/9;pointer-events:none}
+    #slate{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:end;align-items:flex-start;gap:clamp(16px,3.3vh,36px);padding:6vh 6vw max(8.6vh,env(safe-area-inset-bottom));background:linear-gradient(25deg,#010509e8 0%,rgba(1,12,18,.49) 22%,transparent 50%);text-align:left}
+    #slate[hidden],#meter[hidden]{display:none}
+    h1{font:500 clamp(30px,min(5.5vw,9.2vh),94px)/.98 var(--serif);margin:0;max-width:10.5em;letter-spacing:-.036em;text-shadow:0 3px 24px #01050d99}
+    button{display:inline-flex;justify-content:center;align-items:center;height:50px;gap:12px;min-width:149px;padding:0 24px;cursor:pointer;font:500 16px/1 Manrope,system-ui,sans-serif;letter-spacing:.02em;border:1px solid #ffeece99;border-radius:100px;background:#ffefd4;color:#081419;transition:background .25s ease,transform .25s ease}
+    button:hover:not([disabled]){background:#fffaf0;transform:translateY(-2px)}
+    button:focus-visible{outline:2px solid currentColor;outline-offset:-6px}
+    button:disabled{cursor:wait;opacity:.63}
+    svg{width:16px;height:16px;fill:currentColor}
+    output{position:absolute;top:8px;left:8px;padding:8px 12px;background:#001018c9;color:#c8ffed;font-size:13px;font-family:monospace;pointer-events:none}
+    #error{max-width:460px;font-size:16px}
+    @media (max-aspect-ratio:1/1){#slate{align-items:center;text-align:center;padding-bottom:10vh;gap:24px;background:linear-gradient(transparent 54%,#020509 78%)}h1{font-size:clamp(33px,7.5vw,56px)}}
+    @media (max-height:400px) and (orientation:landscape){#slate{gap:12px;padding:20px 5vw}button{height:44px;min-width:120px}h1{font-size:clamp(28px,6vw,34px)}}
+    @media (prefers-reduced-motion:reduce){button{transition:none}}
+  </style>
+</head>
+<body>
+  <main>
+    <canvas id="stage" aria-label="Океан встаёт стеной. Непрерывный 54-секундный пролёт над берегом, сквозь океан в космос."></canvas>
+    <img id="cover" src="./assets/cover.webp" alt="" width="1920" height="1080" fetchpriority="high">
+    <section id="slate">
+      <h1>Океан встаёт стеной</h1>
+      <button id="start" disabled title="Воспроизвести со звуком">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 1.6Q3 .5 4.1 1L15 7.1Q16 7.9 15 8.7L4.1 15Q3 15.6 3 14.2Z"/></svg><span>Загрузка</span>
+      </button>
+      <div id="error" hidden role="alert"></div>
+    </section>
+    <output id="meter" hidden></output>
+  </main>
+  <script type="module" src="./main.js"></script>
+</body>
+</html>

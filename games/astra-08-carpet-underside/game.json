@@ -1,0 +1,19 @@
+{
+  "slug": "astra-08-carpet-underside",
+  "title": "The Underside: Living Wall Carpet",
+  "category": "visuals",
+  "model": "GPT-6.3-Astra",
+  "version": "December 2026",
+  "summary": "A 54-second surreal journey as a woven wall carpet in a cozy living room unravels into a sprawling ornamental city.",
+  "description": "Real-time WebGL2 and Three.js cinematic short (Iznanka, 54s) with synthesized stereo Web Audio. Zooms across wool threads on a living-room wall rug as its crimson and gold motifs rise into domes, bridges and canyons before pulling the room itself into its central medallion. Controls: Space or click to pause, R to restart, H for telemetry.",
+  "accent": "#e11d48",
+  "tags": [
+    "Three.js",
+    "WebGL",
+    "GLSL",
+    "Cinematic",
+    "Web Audio",
+    "Surreal"
+  ],
+  "cover": "cover.webp"
+}

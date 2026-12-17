@@ -1,0 +1,19 @@
+{
+  "slug": "astra-10-one-book-library",
+  "title": "Library from a Single Book",
+  "category": "visuals",
+  "model": "GPT-6.3-Astra",
+  "version": "December 2026",
+  "summary": "A 54-second flight from a candlelit open page as glowing letters take flight and assemble an impossible spiral library.",
+  "description": "Real-time WebGL2 and Three.js cinematic short (Biblioteka iz Odnoy Knigi, 54s) with synthesized stereo Web Audio. A single letter lifts off the page, unleashing a murmuration of golden glyphs that build soaring bookshelves and spiraling staircases before folding back into the closing book. Controls: Space or click to pause, R to restart, H for telemetry.",
+  "accent": "#d97706",
+  "tags": [
+    "Three.js",
+    "WebGL",
+    "GLSL",
+    "Cinematic",
+    "Web Audio",
+    "Architecture"
+  ],
+  "cover": "cover.webp"
+}

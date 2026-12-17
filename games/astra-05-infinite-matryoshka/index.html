@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#03070a">
+  <title>Бесконечная матрёшка</title>
+  <meta name="description" content="Один непрерывный полёт сквозь галактику, океан, дождь и ночной город. 52 секунды до начала следующего витка.">
+  <link rel="icon" href="data:,">
+  <link rel="preload" href="./assets/cover.webp" as="image">
+  <link rel="stylesheet" href="./style.css">
+  <script>if(/(?:^|[?&])(t=|capture=1)/.test(location.search))document.documentElement.className="clean";</script>
+</head>
+<body>
+  <main id="stage" aria-label="Бесконечная матрёшка">
+    <canvas id="film" aria-label="В зрачке человеческого глаза видна спиральная галактика. Пробел для паузы, R для повтора, H для статистики."></canvas>
+    <section id="poster">
+      <h1>Бесконечная<br>матрёшка</h1>
+      <button id="start" disabled><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M5 2.5 22 12 5 21.5z"/></svg><span>Загрузка</span></button>
+    </section>
+    <output id="hud" hidden></output>
+  </main>
+  <p role="alert" id="alert" hidden></p>
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>

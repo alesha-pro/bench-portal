@@ -1,0 +1,630 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#0e1820" />
+    <meta
+      name="description"
+      content="10 real-time WebGL2 and Three.js cinematic shorts with procedural Web Audio, built by GPT-6.3-Astra."
+    />
+    <title>GPT-6.3-Astra: 10 3D Scenes - Bench Portal</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Crect width='16' height='16' fill='%230e1820'/%3E%3Cpath fill='%2321434a' d='M5 1h6v1h-1v3h1v1h1v1h1v5h-1v1h-1v1H5v-1H4v-1H3V7h1V6h1V5h1V2H5z'/%3E%3Cpath fill='%23f2bb6a' d='M5 1h6v1H5zM4 8h1v3H4zM5 7h1v1H5z'/%3E%3Cpath fill='%23fce4b0' d='M4 9h1v1H4z'/%3E%3C/svg%3E"
+    />
+    <link
+      rel="preload"
+      href="../assets/fonts/instrument-serif.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <style>
+      @font-face {
+        font-family: "Instrument Serif";
+        src: url("../assets/fonts/instrument-serif.woff2") format("woff2");
+        font-weight: 400;
+        font-style: normal;
+        font-display: swap;
+      }
+      @font-face {
+        font-family: "Instrument Serif";
+        src: url("../assets/fonts/instrument-serif-italic.woff2") format("woff2");
+        font-weight: 400;
+        font-style: italic;
+        font-display: swap;
+      }
+      @font-face {
+        font-family: "Inter Tight";
+        src: url("../assets/fonts/inter-tight.woff2") format("woff2");
+        font-weight: 100 900;
+        font-style: normal;
+        font-display: swap;
+      }
+      @font-face {
+        font-family: "JetBrains Mono";
+        src: url("../assets/fonts/jetbrains-mono.woff2") format("woff2");
+        font-weight: 100 800;
+        font-style: normal;
+        font-display: swap;
+      }
+
+      :root {
+        color-scheme: dark;
+        --wall: #122129;
+        --wall-deep: #0a1018;
+        --plate: #0b141a;
+        --plate-2: #122129;
+        --edge: #21434a;
+        --edge-hi: #437479;
+        --ink: #f6ead3;
+        --ink-2: #d6dccf;
+        --mute: #8fb6af;
+        --lamp: #f2bb6a;
+        --lamp-hot: #fce4b0;
+        --soot: #1a0f0a;
+        --serif: "Instrument Serif", Georgia, serif;
+        --sans: "Inter Tight", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+        --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html {
+        background: var(--wall-deep);
+        scroll-behavior: smooth;
+      }
+
+      body {
+        margin: 0;
+        min-width: 320px;
+        min-height: 100vh;
+        color: var(--ink);
+        font-family: var(--sans);
+        background:
+          radial-gradient(
+            circle at 65% 80px,
+            rgba(242, 187, 106, 0.16) 0,
+            rgba(198, 119, 51, 0.08) 180px,
+            transparent 440px
+          ),
+          linear-gradient(180deg, #162b33 0%, var(--wall-deep) 680px);
+        background-repeat: no-repeat;
+      }
+
+      ::selection {
+        background: var(--lamp);
+        color: var(--soot);
+      }
+
+      a {
+        color: inherit;
+      }
+
+      .wrap {
+        max-width: 1240px;
+        margin: 0 auto;
+        padding: 0 24px;
+      }
+
+      .masthead {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        padding: 22px 0;
+        border-bottom: 1px solid var(--edge);
+      }
+
+      .brand {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        text-decoration: none;
+        font-family: var(--mono);
+        font-size: 12px;
+        letter-spacing: 0.16em;
+        color: var(--ink);
+      }
+
+      .brand-mark {
+        width: 20px;
+        height: 20px;
+        shape-rendering: crispEdges;
+      }
+      .brand-mark .glass {
+        fill: #21434a;
+      }
+      .brand-mark .glint {
+        fill: #f2bb6a;
+      }
+
+      .back-link {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 7px 12px;
+        border: 1px solid var(--edge);
+        background: rgba(11, 20, 26, 0.72);
+        text-decoration: none;
+        font-family: var(--mono);
+        font-size: 12px;
+        letter-spacing: 0.06em;
+        color: var(--mute);
+        transition: border-color 140ms ease, color 140ms ease;
+      }
+
+      .back-link:hover,
+      .back-link:focus-visible {
+        border-color: var(--lamp);
+        color: var(--lamp-hot);
+        outline: none;
+      }
+
+      .hero {
+        padding: 44px 0 32px;
+      }
+
+      .eyebrow {
+        margin: 0 0 10px;
+        font-family: var(--mono);
+        font-size: 12px;
+        letter-spacing: 0.18em;
+        text-transform: uppercase;
+        color: var(--lamp);
+      }
+
+      h1 {
+        margin: 0;
+        font-family: var(--serif);
+        font-weight: 400;
+        font-size: clamp(42px, 6.2vw, 76px);
+        line-height: 0.98;
+        letter-spacing: -0.01em;
+        color: var(--ink);
+      }
+
+      h1 em {
+        font-style: italic;
+        color: var(--lamp-hot);
+      }
+
+      .intro {
+        margin: 18px 0 0;
+        max-width: 68ch;
+        font-size: 17px;
+        line-height: 1.55;
+        color: var(--ink-2);
+      }
+
+      .meta-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px 22px;
+        margin-top: 22px;
+        font-family: var(--mono);
+        font-size: 12px;
+        letter-spacing: 0.06em;
+        color: var(--mute);
+      }
+
+      .meta-row strong {
+        color: var(--ink);
+        font-weight: 600;
+      }
+
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+        gap: 22px;
+        padding: 12px 0 64px;
+      }
+
+      .card {
+        display: flex;
+        flex-direction: column;
+        background: var(--plate);
+        border: 1px solid var(--edge);
+        text-decoration: none;
+        overflow: hidden;
+        transition: transform 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+      }
+
+      .card:hover,
+      .card:focus-visible {
+        transform: translateY(-4px);
+        border-color: var(--accent, var(--lamp));
+        box-shadow: 0 18px 38px rgba(0, 0, 0, 0.42);
+        outline: none;
+      }
+
+      .thumb {
+        position: relative;
+        aspect-ratio: 16 / 9;
+        background: #060b10;
+        overflow: hidden;
+        border-bottom: 1px solid var(--edge);
+      }
+
+      .thumb img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+        transition: transform 300ms ease;
+      }
+
+      .card:hover .thumb img,
+      .card:focus-visible .thumb img {
+        transform: scale(1.035);
+      }
+
+      .num {
+        position: absolute;
+        top: 10px;
+        left: 10px;
+        padding: 4px 8px;
+        background: rgba(10, 16, 24, 0.84);
+        border: 1px solid var(--edge-hi);
+        font-family: var(--mono);
+        font-size: 12px;
+        font-weight: 600;
+        letter-spacing: 0.1em;
+        color: var(--lamp-hot);
+      }
+
+      .dur {
+        position: absolute;
+        bottom: 10px;
+        right: 10px;
+        padding: 3px 7px;
+        background: rgba(10, 16, 24, 0.84);
+        border: 1px solid var(--edge);
+        font-family: var(--mono);
+        font-size: 11px;
+        color: var(--ink-2);
+      }
+
+      .body {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        padding: 16px 18px 18px;
+        gap: 8px;
+      }
+
+      .title-row {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 10px;
+      }
+
+      .card h2 {
+        margin: 0;
+        font-family: var(--serif);
+        font-weight: 400;
+        font-size: 26px;
+        line-height: 1.1;
+        color: var(--ink);
+      }
+
+      .launch {
+        font-family: var(--mono);
+        font-size: 13px;
+        color: var(--accent, var(--lamp));
+        flex-shrink: 0;
+      }
+
+      .subtitle {
+        margin: 0;
+        font-family: var(--mono);
+        font-size: 11px;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--mute);
+      }
+
+      .desc {
+        margin: 4px 0 0;
+        font-size: 14.5px;
+        line-height: 1.5;
+        color: var(--ink-2);
+      }
+
+      footer {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 24px 0 40px;
+        border-top: 1px solid var(--edge);
+        font-family: var(--mono);
+        font-size: 12px;
+        letter-spacing: 0.08em;
+        color: var(--mute);
+      }
+
+      .footer-links {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 18px;
+      }
+
+      .footer-links a {
+        text-decoration: none;
+      }
+
+      .footer-links a:hover {
+        color: var(--lamp-hot);
+      }
+
+      @media (max-width: 640px) {
+        .wrap {
+          padding: 0 16px;
+        }
+        .grid {
+          grid-template-columns: 1fr;
+          gap: 16px;
+        }
+        .hero {
+          padding: 28px 0 22px;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .card,
+        .thumb img {
+          transition: none;
+        }
+        .card:hover,
+        .card:focus-visible {
+          transform: none;
+        }
+        .card:hover .thumb img,
+        .card:focus-visible .thumb img {
+          transform: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header class="masthead">
+        <a class="brand" href="../" aria-label="Bench Portal home">
+          <svg class="brand-mark" viewBox="0 0 16 16" aria-hidden="true">
+            <path
+              class="glass"
+              d="M5 1h6v1h-1v3h1v1h1v1h1v5h-1v1h-1v1H5v-1H4v-1H3V7h1V6h1V5h1V2H5z"
+            />
+            <path class="glint" d="M5 1h6v1H5zM4 8h1v3H4zM5 7h1v1H5z" />
+          </svg>
+          <span>BENCH PORTAL</span>
+        </a>
+        <a class="back-link" href="../?model=GPT-6.3-Astra">All GPT-6.3-Astra builds &rarr;</a>
+      </header>
+
+      <main>
+        <section class="hero">
+          <p class="eyebrow">GPT-6.3-ASTRA / REAL-TIME WEBGL2 SERIES</p>
+          <h1>Ten 3D <em>Cinematic</em> Scenes</h1>
+          <p class="intro">
+            Ten self-contained one-take 3D short films rendered live in the browser with WebGL2,
+            Three.js and synthesized stereo Web Audio. Open any scene, press Start, and use Space to
+            pause, R to restart, or H for live render telemetry.
+          </p>
+          <div class="meta-row">
+            <span><strong>10</strong> LIVE SCENES</span>
+            <span><strong>WEBGL2</strong> + THREE.JS + WEB AUDIO</span>
+            <span><strong>DESKTOP GPU</strong> RECOMMENDED</span>
+          </div>
+        </section>
+
+        <section class="grid" aria-label="10 GPT-6.3-Astra 3D scenes">
+          <a class="card" href="../games/astra-01-panelki-ring/" style="--accent: #f59e0b">
+            <div class="thumb">
+              <img src="../games/astra-01-panelki-ring/cover.webp" alt="Ringway: Orbital Panel Blocks" loading="eager" />
+              <span class="num">01</span>
+              <span class="dur">00:54</span>
+            </div>
+            <div class="body">
+              <div class="title-row">
+                <h2>Ringway: Orbital Panel Blocks</h2>
+                <span class="launch">OPEN &#8599;</span>
+              </div>
+              <p class="subtitle">Koltsevaya</p>
+              <p class="desc">
+                A continuous climb from a snowy Soviet panel-block courtyard up into the curved sky
+                of an orbital ring habitat.
+              </p>
+            </div>
+          </a>
+
+          <a class="card" href="../games/astra-02-cat-planet/" style="--accent: #fb923c">
+            <div class="thumb">
+              <img src="../games/astra-02-cat-planet/cover.webp" alt="Cat Planet: Orbit of Sleep" loading="eager" />
+              <span class="num">02</span>
+              <span class="dur">00:54</span>
+            </div>
+            <div class="body">
+              <div class="title-row">
+                <h2>Cat Planet: Orbit of Sleep</h2>
+                <span class="launch">OPEN &#8599;</span>
+              </div>
+              <p class="subtitle">Kot-Planeta</p>
+              <p class="desc">
+                Wind-swept fur plains pull back into space to reveal a sleeping ginger cat curled
+                around a star, ending inside a galaxy-lit pupil.
+              </p>
+            </div>
+          </a>
+
+          <a class="card" href="../games/astra-03-storm-in-a-glass/" style="--accent: #38bdf8">
+            <div class="thumb">
+              <img src="../games/astra-03-storm-in-a-glass/cover.webp" alt="Storm in a Glass" loading="eager" />
+              <span class="num">03</span>
+              <span class="dur">00:55</span>
+            </div>
+            <div class="body">
+              <div class="title-row">
+                <h2>Storm in a Glass</h2>
+                <span class="launch">OPEN &#8599;</span>
+              </div>
+              <p class="subtitle">Shtorm v Stakane</p>
+              <p class="desc">
+                Plunge through a faceted kitchen glass into a raging ocean tempest with a searchlight
+                trawler and a glowing abyssal leviathan.
+              </p>
+            </div>
+          </a>
+
+          <a class="card" href="../games/astra-04-horizon-black-hole/" style="--accent: #f43f5e">
+            <div class="thumb">
+              <img src="../games/astra-04-horizon-black-hole/cover.webp" alt="Horizon: Neon Black Hole" loading="lazy" />
+              <span class="num">04</span>
+              <span class="dur">00:53</span>
+            </div>
+            <div class="body">
+              <div class="title-row">
+                <h2>Horizon: Neon Black Hole</h2>
+                <span class="launch">OPEN &#8599;</span>
+              </div>
+              <p class="subtitle">Gorizont</p>
+              <p class="desc">
+                Reverse rain on a rain-slicked neon street gives way as a growing black hole tears
+                the skyline into an accretion ring.
+              </p>
+            </div>
+          </a>
+
+          <a class="card" href="../games/astra-05-infinite-matryoshka/" style="--accent: #2dd4bf">
+            <div class="thumb">
+              <img src="../games/astra-05-infinite-matryoshka/cover.webp" alt="Infinite Matryoshka" loading="lazy" />
+              <span class="num">05</span>
+              <span class="dur">00:52</span>
+            </div>
+            <div class="body">
+              <div class="title-row">
+                <h2>Infinite Matryoshka</h2>
+                <span class="launch">OPEN &#8599;</span>
+              </div>
+              <p class="subtitle">Beskonechnaya Matryoshka</p>
+              <p class="desc">
+                A seamless recursive zoom through a human iris into a spiral galaxy, ocean planet,
+                raindrop city and back into the same eye.
+              </p>
+            </div>
+          </a>
+
+          <a class="card" href="../games/astra-06-mycelium-cathedral/" style="--accent: #6366f1">
+            <div class="thumb">
+              <img src="../games/astra-06-mycelium-cathedral/cover.webp" alt="The Mold Cathedral" loading="lazy" />
+              <span class="num">06</span>
+              <span class="dur">00:54</span>
+            </div>
+            <div class="body">
+              <div class="title-row">
+                <h2>The Mold Cathedral</h2>
+                <span class="launch">OPEN &#8599;</span>
+              </div>
+              <p class="subtitle">Sobor</p>
+              <p class="desc">
+                A spore bursts in darkness and branches into Gothic stained-glass vaults growing
+                around a beating chrome heart.
+              </p>
+            </div>
+          </a>
+
+          <a class="card" href="../games/astra-07-whale-metro/" style="--accent: #10b981">
+            <div class="thumb">
+              <img src="../games/astra-07-whale-metro/cover.webp" alt="Through the Whale: Night Route 07" loading="lazy" />
+              <span class="num">07</span>
+              <span class="dur">00:52</span>
+            </div>
+            <div class="body">
+              <div class="title-row">
+                <h2>Through the Whale: Night Route 07</h2>
+                <span class="launch">OPEN &#8599;</span>
+              </div>
+              <p class="subtitle">Skvoz Kita</p>
+              <p class="desc">
+                An empty late-night metro carriage glides past glowing jellyfish and erupts through
+                baleen jaws into the moonlit clouds.
+              </p>
+            </div>
+          </a>
+
+          <a class="card" href="../games/astra-08-carpet-underside/" style="--accent: #e11d48">
+            <div class="thumb">
+              <img src="../games/astra-08-carpet-underside/cover.webp" alt="The Underside: Living Wall Carpet" loading="lazy" />
+              <span class="num">08</span>
+              <span class="dur">00:54</span>
+            </div>
+            <div class="body">
+              <div class="title-row">
+                <h2>The Underside: Living Wall Carpet</h2>
+                <span class="launch">OPEN &#8599;</span>
+              </div>
+              <p class="subtitle">Iznanka</p>
+              <p class="desc">
+                A woven living-room wall rug unravels into crimson domes, bridges and canyons before
+                pulling the room into its central medallion.
+              </p>
+            </div>
+          </a>
+
+          <a class="card" href="../games/astra-09-ocean-wall/" style="--accent: #06b6d4">
+            <div class="thumb">
+              <img src="../games/astra-09-ocean-wall/cover.webp" alt="The Ocean Rises as a Wall" loading="lazy" />
+              <span class="num">09</span>
+              <span class="dur">00:54</span>
+            </div>
+            <div class="body">
+              <div class="title-row">
+                <h2>The Ocean Rises as a Wall</h2>
+                <span class="launch">OPEN &#8599;</span>
+              </div>
+              <p class="subtitle">Okean Vstayot Stenoy</p>
+              <p class="desc">
+                From a quiet shore beneath a towering vertical wall of whales up into orbit, where
+                the entire sea curves into a water planet.
+              </p>
+            </div>
+          </a>
+
+          <a class="card" href="../games/astra-10-one-book-library/" style="--accent: #d97706">
+            <div class="thumb">
+              <img src="../games/astra-10-one-book-library/cover.webp" alt="Library from a Single Book" loading="lazy" />
+              <span class="num">10</span>
+              <span class="dur">00:54</span>
+            </div>
+            <div class="body">
+              <div class="title-row">
+                <h2>Library from a Single Book</h2>
+                <span class="launch">OPEN &#8599;</span>
+              </div>
+              <p class="subtitle">Biblioteka iz Odnoy Knigi</p>
+              <p class="desc">
+                Golden letters lift off an open candlelit page, swirling into soaring shelves and
+                impossible spiral staircases before folding shut.
+              </p>
+            </div>
+          </a>
+        </section>
+      </main>
+
+      <footer>
+        <span>WEBGL2 / DESKTOP RECOMMENDED</span>
+        <div class="footer-links">
+          <a href="../">Full Catalog</a>
+          <a href="https://x.com/superalesha">@superalesha &#8599;</a>
+          <a href="https://github.com/alesha-pro/bench-portal">GitHub &#8599;</a>
+        </div>
+      </footer>
+    </div>
+  </body>
+</html>

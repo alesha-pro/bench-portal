@@ -1,0 +1,102 @@
+// Convex corneal cap seen above a recessed, refracted annulus.
+// The spiral is a deterministic density exposure of 430,000 point sources (groom.cpp).
+export const eyeGL=`
+uniform sampler2D irisTex;
+uniform sampler2D spiral;
+uniform mat3 invFace;
+const vec2 eyeSize=vec2(.347,.289);
+float blink(){return ss(44.92,47.33,now)*(1.-ss(50.12,52.56,now));}
+vec2 rotate2(vec2 q,float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c)*q;}
+vec3 eyes(vec3 surface,vec3 p,vec3 v,vec3 n,vec3 w){
+ float side=sign(p.x);
+ vec2 q=vec2(abs(p.x)-.556,p.y-.105);
+ if(abs(q.x)>.532||abs(q.y)>.457||p.z<.12)return surface;
+ vec2 np=q/eyeSize;
+ float x=np.x,bend=.153*x;
+ float rest=-.123+.304*x*x+bend;
+ float opening=blink();
+ float edge=pow(max(.00001,1.-x*x),.695);
+ float lower=mix(rest,-.681*edge+.041+bend+.113*x*x,opening);
+ float upper=mix(rest,.852*edge+.041+bend+.113*x*x,opening);
+ float y=np.y;
+ float d=max(y-upper,lower-y);
+ float e=max(d,(abs(x)-1.)*.72);
+ float width=.031+.032*edge+.012*opening;
+ float rim=exp(-max(0.,e)*5.89)*ss(1.29,.83,abs(x));
+ float seal=ss(-.972,-.77,x)*ss(1.107,.976,x);
+ float ink=ss(width+.03,width-.028,e);
+ vec3 lid=surface*(1.-.828*rim);
+ float wrinkle=bell((y-upper-.148-.013*sin(x*35.))/.073)*seal;
+ lid*=1.-.286*wrinkle;
+ float ridge=bell((y-lower+.143)/.047)*seal;
+ lid+=vec3(.037,.018,.004)*ridge;
+ lid+=vec3(.021,.008,.004)*rim;
+ vec3 leather=vec3(.009,.0034,.0032)*(.65+.35*edge);
+ float wet=bell((y-lower-.026)/.0096)*opening*ss(.968,.739,abs(x));
+ leather+=vec3(.103,.064,.052)*wet*(.51+.49*sin(14.3*x))+.013*bell((y-lower-.01)/.018)*seal;
+ lid=mix(lid,leather,ink*ss(1.077,.999,abs(x)));
+ if(e>.021||opening<.001)return lid;
+ vec2 z=vec2(q.x*side,q.y-.012)/.328;
+ vec3 localV=normalize(invFace*v);
+ vec3 orient=normalize(vec3(.29*side,-.018,1.));
+ vec3 t=normalize(cross(vec3(0,1,0),orient)),b=cross(orient,t);
+ vec3 V=vec3(dot(localV,t),dot(localV,b),dot(localV,orient));
+ // Spherical cornea and the two interfaces of the anterior chamber.
+ float rz=sqrt(max(.032,1.-.633*dot(z,z)));
+ vec3 dome=normalize(vec3(z*.796,rz));
+ vec3 ray=refract(-V,dome,1./1.3762);
+ vec2 parallax=z+ray.xy*(.239+.164*rz)/max(.27,-ray.z);
+ float radius=length(parallax),angle=atan(parallax.y,parallax.x);
+ float dilation=ss(46.4,49.82,now);
+ float pw=.207+.236*dilation+.0035*sin(3.*now);
+ float ph=.67+.052*dilation;
+ vec2 nc=parallax/vec2(pw,ph);
+ float pupil=length(nc)+.074*abs(nc.x*nc.y);
+ float pupilRadius=radius/max(.0001,pupil);
+ float xiris=sat((radius-pupilRadius)/max(.08,.936-pupilRadius));
+ vec2 irUV=vec2(angle*.15915494+.523,clamp(xiris,.001,.991));
+ // Unwrap both pixel gradients explicitly at the polar branch cut.
+ vec2 dx=dFdx(irUV),dy=dFdy(irUV);
+ dx.x-=floor(dx.x+.5);dy.x-=floor(dy.x+.5);
+ vec3 strata=textureGrad(irisTex,irUV,dx,dy).rgb;
+ float dir=sat(.462+.57*dot(dome,normalize(vec3(-.47,-.79,.27))));
+ float caustic=1.+.95*bell((radius-.714-.03*cos(6.21*angle))/.062);
+ vec3 iris=strata*(.195+1.131*dir*caustic)*vec3(.921,.927,.795);
+ iris+=vec3(.104,.316,.193)*.129*sq(1.-rz);
+ float edgeCol=ss(.819,.965,radius);
+ iris=mix(iris,vec3(.009,.014,.015),edgeCol);
+ iris+=vec3(.025,.048,.026)*bell((radius-.862)/.038);
+ float shimmer=ss(45.71,47.37,now);
+ vec3 r=reflect(-V,dome);
+ vec2 sp=rotate2((parallax+vec2(.0047,-.028))*.94-.048*V.xy,.44+.096*(now-47.));
+ sp*=vec2(2.91,1.867)*(.874+.109*dot(nc,nc));
+ float gmask=ss(1.,.816,max(abs(sp.x),abs(sp.y)));
+ vec3 galaxy=texture2D(spiral,sp*.5+.5).rgb;
+ galaxy*=mix(vec3(1.25,1.15,1.79),vec3(2.31,1.7,1.38),bell(length(sp)*5.21));
+ galaxy+=vec3(2.5,1.24,.641)*bell(length(sp)*21.);
+ vec3 interior=vec3(.0011,.00227,.0074)+gmask*galaxy*shimmer*.894;
+ vec3 color=mix(interior,iris,ss(.988,1.009,pupil));
+ float occ=ss(-.061,.642,upper-y);
+ color*=.121+.879*occ;
+ color*=.41+.59*ss(-.016,.219,y-lower);
+ float fres=.023+.914*pow(1.-sat(dot(V,dome)),4.6);
+ vec3 rw=transpose(invFace)*(t*r.x+b*r.y+orient*r.z);
+ vec3 reflection=textureLod(skyIBL,rw,.42).rgb*.37+space(rw)*3.637;
+ color+=fres*(.37+.63*occ)*reflection;
+ vec2 lens=r.xy;
+ vec2 flare=lens-vec2(-.467,.281);
+ float canopy=bell((lens.y-.683+.371*lens.x*lens.x)/.324)*ss(.96,.29,lens.x+.39);
+ float causticTrace=bell((lens.y+.662-.181*sq(lens.x))/.051)*ss(.84,.11,abs(lens.x+.15));
+ color+=vec3(.026,.049,.096)*canopy;
+ color+=vec3(.027,.033,.029)*causticTrace;
+ color+=vec3(.436,.702,1.45)*bell(flare*vec2(4.63,6.18))*.094;
+ color+=vec3(2.76,3.67,4.41)*bell(flare*vec2(36.,48.));
+ color+=vec3(.73,.938,1.29)*bell((flare+vec2(.098,-.044))*63.);
+ color+=vec3(1.314,.581,.114)*bell((lens-vec2(.62,-.74))*17.);
+ color+=vec3(.421,.614,.706)*wet*(.294+.619*sq(sin(7.26*x)));
+ color+=vec3(.112,.161,.169)*bell((y-lower-.029)/.035)*ss(.8,.43,abs(x-.1));
+ color+=vec3(.59,.862,.99)*bell((z-vec2(-.67,.4))*vec2(71.,24.));
+ color+=vec3(2.1,1.3,.57)*bell((z-vec2(.187,-.545))*vec2(42.,103.));
+ return mix(lid,color,ss(.002,-.019,e));
+}
+`;

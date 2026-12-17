@@ -1,0 +1,19 @@
+{
+  "slug": "astra-06-mycelium-cathedral",
+  "title": "The Mold Cathedral",
+  "category": "visuals",
+  "model": "GPT-6.3-Astra",
+  "version": "December 2026",
+  "summary": "A 54-second continuous flight through a Gothic cathedral growing like living mycelium around a beating chrome heart.",
+  "description": "Real-time WebGL2 and Three.js cinematic short (Sobor, 54s) with synthesized stereo Web Audio. A wet spore bursts in darkness, branching hyphae raise stained-glass vaults and a glowing rose window, and the camera glides into a pulsing reflective chrome heart at the altar. Controls: Space or click to pause, R to restart, H for telemetry.",
+  "accent": "#6366f1",
+  "tags": [
+    "Three.js",
+    "WebGL",
+    "GLSL",
+    "Cinematic",
+    "Web Audio",
+    "Architecture"
+  ],
+  "cover": "cover.webp"
+}

@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#03060a">
+<title>Кольцевая</title>
+<link rel="icon" href="data:,">
+<link rel="preload" as="image" href="./opening.jpg">
+<link rel="stylesheet" href="./style.css">
+<script type="importmap">{"imports":{"three":"./lib/three.module.js"}}</script>
+</head>
+<body>
+<main id="stage">
+  <canvas id="shot" class="warming" aria-label="Зимний город внутри космической станции"></canvas>
+  <div id="curtain">
+    <section>
+      <h1>КОЛЬЦЕВАЯ</h1>
+      <div class="actions">
+        <button id="run" disabled><span id="label">Загрузка</span></button>
+        <span class="info">00:54 &nbsp; / &nbsp; Стерео</span>
+      </div>
+      <div id="notice" hidden role="status">Для показа нужен WebGL 2 с поддержкой HDR. Включите аппаратное ускорение в браузере и откройте страницу ещё раз.</div>
+    </section>
+  </div>
+  <output id="debug" hidden></output>
+</main>
+<script>
+if (new URLSearchParams(location.search).has('t')||location.search.includes('capture=1')) document.getElementById('curtain').hidden=true
+window.addEventListener('error',()=>{
+  if(window.appReady)return
+  document.getElementById('notice').hidden=false
+  document.querySelector('.actions').hidden=true
+})
+</script>
+<script type="module" src="./main.js"></script>
+</body>
+</html>

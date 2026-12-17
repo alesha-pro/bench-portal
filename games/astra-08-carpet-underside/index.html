@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Изнанка · Ковёр со стены оживает</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="./player.css">
+<link rel="preload" as="font" href="./lib/title.woff2" type="font/woff2" crossorigin>
+<script type="importmap">{"imports":{"three":"./lib/three.module.js"}}</script>
+</head>
+<body>
+<main id="stage">
+ <canvas id="film" aria-label="Ковёр со стены оживает. Непрерывный виртуальный пролёт."></canvas>
+ <section id="gate">
+   <div class="label">КИНОЭТЮД <span>08</span></div>
+   <h1>Изнанка</h1>
+   <div class="action">
+    <button disabled type="button" id="start-btn">Загрузка</button>
+    <div id="hint">00:54 <span>·</span> СО ЗВУКОМ</div>
+   </div>
+ </section>
+</main>
+<output id="debug" hidden></output>
+<script type="module" src="./main.js"></script>
+</body>
+</html>

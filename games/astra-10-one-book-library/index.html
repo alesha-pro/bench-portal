@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="ru">
+<head>
+ <meta charset="utf-8">
+ <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+ <title>Библиотека из одной книги</title>
+ <meta name="theme-color" content="#090706">
+ <link rel="icon" href="data:,"><link rel="stylesheet" href="./base.css">
+ <style>
+ @font-face{font-family:Folio;src:url(./art/eb-garamond-cyrillic-500-normal.woff2) format('woff2');font-display:swap;unicode-range:U+0400-04FF,U+2116}
+ @font-face{font-family:Folio;src:url(./art/eb-garamond-latin-500-normal.woff2) format('woff2');font-display:swap;unicode-range:U+0000-024F,U+2000-206F}
+ :root{--color-bg:#060504;--color-text:#fff5e4;--color-primary:#eac58a;--font-body:Folio,serif;--font-display:Folio,serif;--space-16:64px;--space-2:8px;--space-4:16px;--space-6:24px}
+ body{overflow:hidden;display:grid;place-items:center;user-select:none}
+ main{position:relative;width:min(100vw,177.778dvh);aspect-ratio:16/9;isolation:isolate;container-type:size;background:#0a0706 url(./art/cover.webp) center/cover}
+ canvas{position:absolute;inset:0;width:100%;height:100%;opacity:0}
+ main.rendered canvas{opacity:1}
+ main.rendered{background:none}
+ #panel{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:radial-gradient(ellipse,#0c07029a,#06040177 55%,#06040199);text-shadow:0 2px 12px #120905}
+ h1{font:400 clamp(1.55rem,5.65cqw,6.6rem)/.98 var(--font-display);letter-spacing:-.04em;margin-block:3cqh 5cqh}
+ #edition{font:400 clamp(.75rem,1.1cqw,1.2rem)/1 var(--font-body);letter-spacing:.44em;color:var(--color-primary);text-transform:uppercase}
+ #start-btn{min-width:clamp(132px,14cqw,240px);min-height:44px;display:flex;align-items:center;justify-content:center;gap:var(--space-2);background:#140e09a8;padding:1.5cqh 2cqw;border:1px solid #eace9a9a;border-radius:1px;color:var(--color-text);font-size:clamp(.94rem,1.36cqw,1.5rem);letter-spacing:.14em;text-transform:uppercase}
+ #start-btn:hover,#start-btn:active{background:#ecd0a4;color:#211509}
+ #start-btn:disabled{cursor:wait;color:var(--color-primary);background:transparent}
+ #help{position:absolute;bottom:4cqh;color:#eacb9c;opacity:.92;font-size:clamp(.84rem,1.08cqw,1.3rem);letter-spacing:.025em}
+ #hud{position:absolute;left:2%;top:3%;padding:var(--space-2);background:#12100de0;font:12px/1.5 monospace;white-space:pre}
+ [hidden]{display:none!important}
+ @container(max-width:650px){#help{display:none}h1{font-size:7cqw}}
+ </style>
+</head>
+<body>
+ <main aria-label="Библиотека из одной книги">
+  <canvas aria-label="Кинематографический пролёт, 54 секунды"></canvas>
+  <section id="panel"><p id="edition">Том X</p><h1>Библиотека<br>из одной книги</h1>
+   <button id="start-btn" disabled aria-live="polite">Загрузка</button>
+   <p id="help">Пробел: пауза &nbsp; · &nbsp; R: заново &nbsp; · &nbsp; H: диагностика</p>
+  </section>
+  <output hidden id="hud"></output>
+ </main>
+ <script type="module" src="./film.js"></script>
+</body>
+</html>

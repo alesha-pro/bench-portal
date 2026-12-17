@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#040610">
+<link rel="icon" href="data:,">
+<title>Кот-планета · Орбита сна</title>
+<link rel="preload" href="./maps/dawn.webp" as="image">
+<link rel="stylesheet" href="./cinema.css">
+<script type="importmap">{"imports":{"three":"./lib/three.module.js"}}</script>
+</head>
+<body>
+<main>
+  <canvas id="film" aria-label="Кинематографическая сцена «Кот-планета»"></canvas>
+  <section id="entry" class="dawn">
+    <div id="slate">
+      <h1>Кот-планета</h1>
+      <button id="play" disabled><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 2Q3 0 5 1L15 7Q16 8 15 9L5 15Q3 16 3 14Z" fill="currentColor"/></svg><span>Старт</span></button>
+      <p id="fault" role="status" hidden></p>
+    </div>
+  </section>
+  <output hidden></output>
+</main>
+<script>if (location.search.match(/[?&](t=|capture=1)/)) document.getElementById('entry').hidden=true</script>
+<script type="module">
+ import('./main.js').catch(error=>{
+  console.error(error);
+  document.getElementById('entry').hidden=false;
+  document.getElementById('play').hidden=true;
+  const message=document.getElementById('fault');
+  message.textContent='Не удалось открыть сцену. Проверьте поддержку WebGL 2 и перезагрузите страницу.';
+  message.hidden=false;
+ });
+</script>
+</body>
+</html>

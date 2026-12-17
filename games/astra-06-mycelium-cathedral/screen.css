@@ -1,0 +1,42 @@
+@font-face{font-family:Choir;src:url('./lib/cyrillic.woff2') format('woff2');font-display:swap;unicode-range:U+0400-052F}
+@font-face{font-family:Choir;src:url('./lib/latin.woff2') format('woff2');font-display:swap;unicode-range:U+0000-035F}
+:root{--title:clamp(3rem,min(7.4vw,13.2vh),8rem);--sub:clamp(1.1rem,min(2vw,3.55vh),2.05rem);--body:clamp(1rem,1.38vw,1.34rem);--eyebrow:clamp(.813rem,1.2vw,1.063rem);--ink:#fff5d9;--edge:#d5bb89;--s:8px}
+*{box-sizing:border-box}
+html,body{margin:0;background:#000;color:var(--ink);height:100%;overflow:hidden}
+body{font-family:Choir,serif;display:grid;place-items:center}
+canvas,main{position:absolute;width:min(100vw,177.77778vh);height:min(56.25vw,100vh);display:block}
+main{display:flex;align-items:center;overflow:hidden;isolation:isolate;background:#010405}
+main::before,main::after{position:absolute;content:'';inset:0;pointer-events:none;z-index:-1}
+main::before{background:center/100% auto no-repeat url('./vespers.jpg');transform:translateX(15%)}
+main::after{background:linear-gradient(90deg,#010405 2%,#010405 15%,#0104059f 27%,transparent 49%),linear-gradient(0deg,#0005,transparent 10%)}
+main.again::before{opacity:.58}
+main.again{animation:revive 1.25s ease both}
+@keyframes revive{from{opacity:0}to{opacity:1}}
+.intro{margin-left:9.65%}
+h1{font-size:var(--title);margin:calc(var(--s)*1.5) 0 0;line-height:1.05;font-weight:500;text-transform:uppercase;letter-spacing:.103em}
+p{font-size:var(--eyebrow);color:var(--edge);letter-spacing:.254em;margin:0}
+.sub{font-size:var(--sub);letter-spacing:.016em;color:#efebdccc;margin:0 0 clamp(20px,5.7vh,64px)}
+[role=alert]{color:var(--ink);line-height:1.3;max-width:25ch;letter-spacing:0}
+button{border:none;color:var(--ink);background:none;display:flex;align-items:center;gap:calc(var(--s)*2);padding:0;cursor:pointer;min-height:46px;text-transform:uppercase;font:500 var(--body) Choir,serif;letter-spacing:.242em}
+button svg{color:var(--edge);transition:transform .35s,color .24s}
+button:disabled{opacity:.72;cursor:wait}
+button:disabled svg{animation:pulse 1.16s ease infinite alternate}
+@keyframes pulse{from{opacity:.35}to{opacity:1}}
+button:hover svg{transform:scale(1.08);color:white}
+button:focus-visible{outline:1px solid var(--edge);outline-offset:var(--s)}
+output{position:fixed;left:2%;top:3%;background:#021813eb;color:#e3fff5;font:14px monospace;padding:var(--s)}
+[hidden],.fixed main{display:none}
+.playing{cursor:none}
+@media(orientation:portrait){
+ main{height:100%;align-items:flex-end;padding-bottom:max(9vh,env(safe-area-inset-bottom))}
+ main::before{top:3%;bottom:37%;transform:none;background-size:auto 100%}
+ main::after{background:linear-gradient(0deg,#010405 37%,transparent 49%,transparent 86%,#010405 99%)}
+ .intro{margin:auto auto 0;display:grid;justify-items:center}
+ h1{margin:var(--s) 0 0}
+ .sub{margin-bottom:calc(var(--s)*3)}
+}
+@media(max-height:420px) and (orientation:landscape){
+ .intro{margin-left:6.4%} h1{font-size:clamp(1.7rem,6.5vw,3.5rem);margin-top:var(--s)}
+ .sub{font-size:1rem;margin-bottom:var(--s)} button svg{width:36px;height:36px}
+}
+@media(prefers-reduced-motion:reduce){main.again,button:disabled svg{animation:none}}

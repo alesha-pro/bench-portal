@@ -1,0 +1,19 @@
+{
+  "slug": "astra-05-infinite-matryoshka",
+  "title": "Infinite Matryoshka",
+  "category": "visuals",
+  "model": "GPT-6.3-Astra",
+  "version": "December 2026",
+  "summary": "A 52-second seamless recursive zoom from a human iris into a spiral galaxy, ocean planet, raindrop city and back to the same eye.",
+  "description": "Real-time WebGL2 and Three.js cinematic loop (Beskonechnaya Matryoshka, 52s) with synthesized stereo Web Audio. Plunges through a detailed iris into a nebula and ocean world, passes an inverted city inside a raindrop and loops seamlessly through a lit apartment window back into the pupil. Controls: Space or click to pause, R to restart, H for telemetry.",
+  "accent": "#2dd4bf",
+  "tags": [
+    "Three.js",
+    "WebGL",
+    "GLSL",
+    "Cinematic",
+    "Web Audio",
+    "Loop"
+  ],
+  "cover": "cover.webp"
+}

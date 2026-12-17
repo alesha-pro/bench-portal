@@ -1,0 +1,19 @@
+{
+  "slug": "astra-07-whale-metro",
+  "title": "Through the Whale: Night Route 07",
+  "category": "visuals",
+  "model": "GPT-6.3-Astra",
+  "version": "December 2026",
+  "summary": "A 52-second night subway ride where an empty train slips through an ocean of jellyfish and bursts out of a flying sky whale.",
+  "description": "Real-time WebGL2 and Three.js cinematic short (Skvoz Kita, 52s) with synthesized stereo Web Audio. A flickering lamp inside the last empty metro carriage reveals a colossal eye outside the tunnel, glowing jellyfish drifting past the windows, and rails climbing into the clouds out of a whale mouth. Controls: Space or click to pause, R to restart, H for telemetry.",
+  "accent": "#10b981",
+  "tags": [
+    "Three.js",
+    "WebGL",
+    "GLSL",
+    "Cinematic",
+    "Web Audio",
+    "Surreal"
+  ],
+  "cover": "cover.webp"
+}

@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#040b10">
+<meta name="description" content="Ночной маршрут 07. За окнами пустого вагона метро возникает океан, а рельсы уходят к Луне. Непрерывный 52-секундный фильм.">
+<title>Сквозь кита · Ночной маршрут 07</title>
+<link rel="icon" href="./mark.svg" type="image/svg+xml">
+<link rel="preload" as="image" href="./poster.webp" fetchpriority="high">
+<link rel="stylesheet" href="./theatre.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+</head>
+<body>
+<main>
+  <canvas id="film" aria-label="Ночной поезд пролетает сквозь кита. Пробел или касание для паузы."></canvas>
+  <section id="intro" aria-labelledby="title">
+    <header>
+      <div class="identity">
+        <span class="route">07</span>
+        <div class="caption">Ночной маршрут</div>
+      </div>
+      <button id="sound" aria-label="Выключить звук" title="Выключить звук" aria-pressed="true">
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 9h4l5-4v14l-5-4H3z"/>
+          <path id="waves" d="M15.6 8.6a4.9 4.9 0 0 1 0 6.8M18.6 5.6a9 9 0 0 1 0 12.8"/>
+          <path id="off" d="m16.3 9.7 4.5 4.6m0-4.6-4.5 4.6"/>
+        </svg>
+      </button>
+    </header>
+    <div class="cover">
+      <h1 id="title">Сквозь кита</h1>
+      <div class="actions">
+        <button id="start" disabled>
+          <svg aria-hidden="true" viewBox="0 0 16 18" fill="currentColor"><path d="M2 1.4a.65.65 0 0 1 .97-.56l12.1 7.6a.65.65 0 0 1 0 1.12l-12.1 7.6a.65.65 0 0 1-.97-.56z"/></svg>
+          <span id="action-label" aria-live="polite">Загрузка</span>
+        </button>
+        <span class="duration" aria-label="Длительность 52 секунды">00:52</span>
+      </div>
+      <p id="warning" role="status" hidden></p>
+    </div>
+  </section>
+  <output id="debug" hidden></output>
+</main>
+<script type="module" src="./screen.js"></script>
+</body>
+</html>

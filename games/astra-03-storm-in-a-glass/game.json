@@ -1,0 +1,19 @@
+{
+  "slug": "astra-03-storm-in-a-glass",
+  "title": "Storm in a Glass",
+  "category": "visuals",
+  "model": "GPT-6.3-Astra",
+  "version": "December 2026",
+  "summary": "A 55-second dive into a faceted kitchen glass containing a raging ocean storm, a fishing trawler and a glowing abyssal leviathan.",
+  "description": "Real-time WebGL2 and Three.js cinematic short (Shtorm v Stakane, 55s) with stereo Web Audio. Seamlessly transitions through refracted glass on a night kitchen table into towering storm swells, lightning flashes, a searchlight trawler and a bioluminescent creature below. Controls: Space or click to pause, R to restart, H for telemetry.",
+  "accent": "#38bdf8",
+  "tags": [
+    "Three.js",
+    "WebGL",
+    "GLSL",
+    "Cinematic",
+    "Web Audio",
+    "Ocean"
+  ],
+  "cover": "cover.webp"
+}
