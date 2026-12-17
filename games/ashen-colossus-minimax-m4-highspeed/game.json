@@ -1,0 +1,12 @@
+{
+  "slug": "ashen-colossus-minimax-m4-highspeed",
+  "title": "ASHEN COLOSSUS 3D",
+  "category": "action-sandbox",
+  "model": "MiniMax-M4-Highspeed",
+  "version": "December 2026",
+  "summary": "Face a 12-meter Colossus in a flooded cathedral. Roll under its greatsword and time a parry to strike its glowing core.",
+  "description": "A dark fantasy duel built by a 10-agent swarm of MiniMax-M4-Highspeed at maximum effort. Fight as a knight among candlelit pillars that crumble under the Colossus's blows. Move with WASD, press Space to roll, F to parry and E to riposte. Press R to restart.",
+  "accent": "#de9961",
+  "cover": "cover.webp",
+  "tags": ["Boss fight", "Dark fantasy", "Three.js", "WebGL2"]
+}

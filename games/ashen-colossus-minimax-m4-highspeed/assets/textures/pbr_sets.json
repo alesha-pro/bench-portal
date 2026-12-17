@@ -1,0 +1,60 @@
+{
+  "limestone_carved": {
+    "size": 2048,
+    "tileMeters": 3.0,
+    "emissive": false,
+    "heightRangeMeters": 0.014
+  },
+  "masonry_vault": {
+    "size": 2048,
+    "tileMeters": 4.0,
+    "emissive": false,
+    "heightRangeMeters": 0.03
+  },
+  "floor_slabs": {
+    "size": 4096,
+    "tileMeters": 8.0,
+    "emissive": false,
+    "heightRangeMeters": 0.06,
+    "relief": {
+      "jointDepthM": {
+        "shallowest": 0.036,
+        "median": 0.0416
+      },
+      "grooveDepthM": {
+        "shallowest": 0.0126,
+        "median": 0.0179
+      }
+    }
+  },
+  "steel_blued": {
+    "size": 2048,
+    "tileMeters": 1.5,
+    "emissive": false,
+    "heightRangeMeters": 0.002
+  },
+  "steel_magma": {
+    "size": 2048,
+    "tileMeters": 2.0,
+    "emissive": true,
+    "heightRangeMeters": 0.02
+  },
+  "bronze_forged": {
+    "size": 2048,
+    "tileMeters": 1.5,
+    "emissive": false,
+    "heightRangeMeters": 0.004
+  },
+  "cloth_dark": {
+    "size": 2048,
+    "tileMeters": 1.5,
+    "emissive": false,
+    "heightRangeMeters": 0.003
+  },
+  "chainmail": {
+    "size": 2048,
+    "tileMeters": 0.6,
+    "emissive": false,
+    "heightRangeMeters": 0.006
+  }
+}
