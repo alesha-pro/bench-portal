@@ -1,0 +1,19 @@
+{
+  "slug": "total-destruction-sandbox-deepseek-v41-flash",
+  "title": "Total Destruction Sandbox 3D (DeepSeek-V4.1-Flash)",
+  "category": "action-sandbox",
+  "model": "DeepSeek-V4.1-Flash-1214 (9-agent swarm)",
+  "version": "December 2026",
+  "summary": "Demolish a 2,203-ton multi-story glass tower in WebGL2 with up to 3,476 active flying shards, 160 large falling chunks, 4 demolition tools, and 0.12x bullet-time.",
+  "description": "Built by a 9-agent swarm of open-weights DeepSeek V4.1 Flash (1 orchestrator + 8 parallel workers via Claude Code + ai-gateway) with procedural Blender GLB architecture (119k+ hero building & shard tris inside a 12.1M-tri night metropolis), planar wet-asphalt reflections, volumetric fire-lit smoke, electrical arcs, procedural WebAudio, and progressive structural collapse. Verified on RTX 3090 Vulkan at 56.3 FPS average (100% destruction, 2,203.4 tons collapsed). Press 1-4 to switch tools (Armor-Piercing Railgun, Wrecking Ball, Explosive Charges, Nitro Armored Rammer), click to fire, B for bullet time, or ?demo=1 for the cinematic auto-demo.",
+  "accent": "#ff6a2b",
+  "tags": [
+    "Three.js",
+    "WebGL2",
+    "Physics",
+    "Destruction",
+    "Bullet Time",
+    "Open Weights"
+  ],
+  "cover": "cover.webp"
+}
