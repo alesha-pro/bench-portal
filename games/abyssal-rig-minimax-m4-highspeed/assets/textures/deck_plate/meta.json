@@ -1,0 +1,26 @@
+{
+ "id": "deck_plate",
+ "size": 1536,
+ "tile_m": 2.5,
+ "height_range_m": 0.00372,
+ "roughness": [
+  0.316,
+  0.633,
+  0.861
+ ],
+ "metalness_mean": 0.424,
+ "ao_mean": 0.987,
+ "albedo_mean_srgb": [
+  92,
+  80,
+  78
+ ],
+ "seam_score": {
+  "albedo": 0.48,
+  "normal": 0.59,
+  "roughness": 0.59,
+  "metalness": 0.45,
+  "height_ao": 0.48
+ },
+ "note": "lozenge pitch 39 mm, height 1.5 mm; pom depth = height_range_m"
+}

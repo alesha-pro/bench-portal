@@ -1,0 +1,26 @@
+{
+ "id": "glass",
+ "size": 512,
+ "tile_m": 1.0,
+ "height_range_m": 5.1e-05,
+ "roughness": [
+  0.08,
+  0.192,
+  0.517
+ ],
+ "metalness_mean": 0.0,
+ "ao_mean": 1.0,
+ "albedo_mean_srgb": [
+  220,
+  225,
+  225
+ ],
+ "seam_score": {
+  "albedo": 0.81,
+  "normal": 0.77,
+  "roughness": 0.85,
+  "metalness": 0.0,
+  "height_ao": 0.77
+ },
+ "note": "flat normal; dirt lives in albedo and roughness"
+}

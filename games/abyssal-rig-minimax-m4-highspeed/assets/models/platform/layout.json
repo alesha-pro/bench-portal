@@ -1,0 +1,1768 @@
+{
+ "space": "rig",
+ "units": "metres",
+ "axes": "+Y up, X east, Z south (three.js); all positions are rig-local",
+ "generator": "blender/platform/build_platform.py (layout_data.py)",
+ "modules": {
+  "deck_main": "assets/models/platform/deck_main.glb",
+  "deck_lower": "assets/models/platform/deck_lower.glb",
+  "deck_upper": "assets/models/platform/deck_upper.glb",
+  "jacket": "assets/models/platform/jacket.glb",
+  "derrick": "assets/models/platform/derrick.glb",
+  "crane": "assets/models/platform/crane.glb",
+  "walkways": "assets/models/platform/walkways.glb",
+  "manifold": "assets/models/platform/manifold.glb",
+  "cabin": "assets/models/platform/cabin.glb",
+  "capsule": "assets/models/platform/capsule.glb",
+  "gas_node": "assets/models/platform/gas_node.glb",
+  "flare_boom": "assets/models/platform/flare_boom.glb"
+ },
+ "moduleOrigins": {
+  "default": "platform centre on the main deck (0, 0, 0)",
+  "gas_node": "base centre of the valve tree; place one clone at each gasNodes[i].position with rotation.y = gasNodes[i].yaw"
+ },
+ "decks": [
+  {
+   "name": "main",
+   "y": 0.0,
+   "minX": -22.0,
+   "maxX": 22.0,
+   "minZ": -18.0,
+   "maxZ": 18.0,
+   "rects": [
+    {
+     "name": "main",
+     "minX": -22.0,
+     "maxX": 22.0,
+     "minZ": -18.0,
+     "maxZ": 18.0
+    }
+   ],
+   "holes": [
+    {
+     "kind": "circle",
+     "name": "moon_pool",
+     "x": 0.0,
+     "z": 0.0,
+     "radius": 3.2
+    },
+    {
+     "kind": "rect",
+     "name": "stair_lower_east",
+     "minX": 19.2,
+     "maxX": 20.4,
+     "minZ": 7.96,
+     "maxZ": 12.4
+    },
+    {
+     "kind": "rect",
+     "name": "stair_lower_west",
+     "minX": -20.4,
+     "maxX": -19.2,
+     "minZ": -9.4,
+     "maxZ": -4.96
+    },
+    {
+     "kind": "rect",
+     "name": "ladder_hatch",
+     "minX": -1.7,
+     "maxX": -0.8,
+     "minZ": -16.95,
+     "maxZ": -16.05
+    }
+   ]
+  },
+  {
+   "name": "lower",
+   "y": -5.0,
+   "minX": -21.0,
+   "maxX": 21.0,
+   "minZ": -17.0,
+   "maxZ": 17.0,
+   "rects": [
+    {
+     "name": "lower",
+     "minX": -21.0,
+     "maxX": 21.0,
+     "minZ": -17.0,
+     "maxZ": 17.0
+    }
+   ],
+   "holes": [
+    {
+     "kind": "circle",
+     "name": "conductor",
+     "x": 0.0,
+     "z": 0.0,
+     "radius": 1.6
+    }
+   ]
+  },
+  {
+   "name": "upper",
+   "y": 4.5,
+   "minX": -9.85,
+   "maxX": 9.85,
+   "minZ": -8.4,
+   "maxZ": 5.5,
+   "rects": [
+    {
+     "name": "upper_north",
+     "minX": -8.5,
+     "maxX": 8.5,
+     "minZ": -8.4,
+     "maxZ": -5.4
+    },
+    {
+     "name": "upper_east",
+     "minX": 5.4,
+     "maxX": 8.5,
+     "minZ": -5.4,
+     "maxZ": 5.5
+    },
+    {
+     "name": "upper_west",
+     "minX": -8.5,
+     "maxX": -5.4,
+     "minZ": -5.4,
+     "maxZ": -4.2
+    },
+    {
+     "name": "upper_landing_east",
+     "minX": 8.5,
+     "maxX": 9.85,
+     "minZ": 3.9,
+     "maxZ": 5.1
+    },
+    {
+     "name": "upper_landing_west",
+     "minX": -9.85,
+     "maxX": -8.5,
+     "minZ": -5.4,
+     "maxZ": -4.2
+    }
+   ],
+   "holes": []
+  },
+  {
+   "name": "bridges",
+   "y": 4.5,
+   "minX": -16.2,
+   "maxX": -8.5,
+   "minZ": -10.4,
+   "maxZ": -6.4,
+   "rects": [
+    {
+     "name": "bridge_west",
+     "minX": -15.0,
+     "maxX": -8.5,
+     "minZ": -7.6,
+     "maxZ": -6.4
+    },
+    {
+     "name": "bridge_corner",
+     "minX": -16.2,
+     "maxX": -15.0,
+     "minZ": -7.6,
+     "maxZ": -6.4
+    },
+    {
+     "name": "bridge_north",
+     "minX": -16.2,
+     "maxX": -15.0,
+     "minZ": -10.4,
+     "maxZ": -7.6
+    }
+   ],
+   "holes": []
+  },
+  {
+   "name": "crane_platform",
+   "y": 4.5,
+   "minX": -19.6,
+   "maxX": -14.4,
+   "minZ": -15.6,
+   "maxZ": -10.4,
+   "rects": [
+    {
+     "name": "crane_platform",
+     "minX": -19.6,
+     "maxX": -14.4,
+     "minZ": -15.6,
+     "maxZ": -10.4
+    }
+   ],
+   "holes": []
+  },
+  {
+   "name": "cabin_roof",
+   "y": 3.0,
+   "minX": -8.0,
+   "maxX": 4.0,
+   "minZ": 10.0,
+   "maxZ": 17.0,
+   "rects": [
+    {
+     "name": "cabin_roof",
+     "minX": -8.0,
+     "maxX": 4.0,
+     "minZ": 10.0,
+     "maxZ": 17.0
+    }
+   ],
+   "holes": []
+  }
+ ],
+ "stairs": [
+  {
+   "name": "stair_lower_east",
+   "kind": "main-lower",
+   "from": [
+    19.8,
+    -5.0,
+    4.72
+   ],
+   "to": [
+    19.8,
+    0.0,
+    12.4
+   ],
+   "width": 1.1,
+   "direction": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "risers": 26,
+   "rise": 5.0,
+   "going": 0.27,
+   "landing": 1.2,
+   "railOffset": 0.66
+  },
+  {
+   "name": "stair_lower_west",
+   "kind": "main-lower",
+   "from": [
+    -19.8,
+    -5.0,
+    -1.72
+   ],
+   "to": [
+    -19.8,
+    0.0,
+    -9.4
+   ],
+   "width": 1.1,
+   "direction": [
+    0.0,
+    0.0,
+    -1.0
+   ],
+   "risers": 26,
+   "rise": 5.0,
+   "going": 0.27,
+   "landing": 1.2,
+   "railOffset": 0.66
+  },
+  {
+   "name": "stair_upper_east",
+   "kind": "main-upper",
+   "from": [
+    9.15,
+    0.0,
+    11.3
+   ],
+   "to": [
+    9.15,
+    4.5,
+    5.09
+   ],
+   "width": 1.1,
+   "direction": [
+    0.0,
+    0.0,
+    -1.0
+   ],
+   "risers": 24,
+   "rise": 4.5,
+   "going": 0.27,
+   "landing": 0.0,
+   "railOffset": 0.66
+  },
+  {
+   "name": "stair_upper_west",
+   "kind": "main-upper",
+   "from": [
+    -9.15,
+    0.0,
+    2.0
+   ],
+   "to": [
+    -9.15,
+    4.5,
+    -4.21
+   ],
+   "width": 1.1,
+   "direction": [
+    0.0,
+    0.0,
+    -1.0
+   ],
+   "risers": 24,
+   "rise": 4.5,
+   "going": 0.27,
+   "landing": 0.0,
+   "railOffset": 0.66
+  }
+ ],
+ "ladders": [
+  {
+   "name": "ladder_main_lower",
+   "bottom": [
+    -1.25,
+    -5.0,
+    -16.86
+   ],
+   "top": [
+    -1.25,
+    0.0,
+    -16.86
+   ],
+   "facing": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "cage": true,
+   "width": 0.45
+  }
+ ],
+ "rails": [
+  {
+   "name": "rail_main_north_a",
+   "kind": "edge",
+   "height": 1.1,
+   "module": "walkways",
+   "points": [
+    [
+     -21.94,
+     0.0,
+     -17.94
+    ],
+    [
+     -10.4,
+     0.0,
+     -17.94
+    ]
+   ]
+  },
+  {
+   "name": "rail_main_north_b",
+   "kind": "edge",
+   "height": 1.1,
+   "module": "walkways",
+   "points": [
+    [
+     -9.2,
+     0.0,
+     -17.94
+    ],
+    [
+     20.3,
+     0.0,
+     -17.94
+    ]
+   ]
+  },
+  {
+   "name": "rail_main_east",
+   "kind": "edge",
+   "height": 1.1,
+   "module": "walkways",
+   "points": [
+    [
+     21.94,
+     0.0,
+     -16.3
+    ],
+    [
+     21.94,
+     0.0,
+     17.94
+    ]
+   ]
+  },
+  {
+   "name": "rail_main_south_a",
+   "kind": "edge",
+   "height": 1.1,
+   "module": "walkways",
+   "points": [
+    [
+     21.94,
+     0.0,
+     17.94
+    ],
+    [
+     10.4,
+     0.0,
+     17.94
+    ]
+   ]
+  },
+  {
+   "name": "rail_main_south_b",
+   "kind": "edge",
+   "height": 1.1,
+   "module": "walkways",
+   "points": [
+    [
+     9.2,
+     0.0,
+     17.94
+    ],
+    [
+     -16.5,
+     0.0,
+     17.94
+    ]
+   ]
+  },
+  {
+   "name": "rail_main_south_c",
+   "kind": "edge",
+   "height": 1.1,
+   "module": "walkways",
+   "points": [
+    [
+     -19.5,
+     0.0,
+     17.94
+    ],
+    [
+     -21.94,
+     0.0,
+     17.94
+    ]
+   ]
+  },
+  {
+   "name": "rail_main_west_a",
+   "kind": "edge",
+   "height": 1.1,
+   "module": "walkways",
+   "points": [
+    [
+     -21.94,
+     0.0,
+     17.94
+    ],
+    [
+     -21.94,
+     0.0,
+     5.8
+    ]
+   ]
+  },
+  {
+   "name": "rail_main_west_b",
+   "kind": "edge",
+   "height": 1.1,
+   "module": "walkways",
+   "points": [
+    [
+     -21.94,
+     0.0,
+     4.6
+    ],
+    [
+     -21.94,
+     0.0,
+     -17.94
+    ]
+   ]
+  },
+  {
+   "name": "rail_stair_east",
+   "kind": "edge",
+   "height": 1.1,
+   "module": "walkways",
+   "points": [
+    [
+     19.14,
+     0.0,
+     12.4
+    ],
+    [
+     19.14,
+     0.0,
+     7.9
+    ],
+    [
+     20.46,
+     0.0,
+     7.9
+    ],
+    [
+     20.46,
+     0.0,
+     12.4
+    ]
+   ]
+  },
+  {
+   "name": "rail_stair_west",
+   "kind": "edge",
+   "height": 1.1,
+   "module": "walkways",
+   "points": [
+    [
+     -20.46,
+     0.0,
+     -9.4
+    ],
+    [
+     -20.46,
+     0.0,
+     -4.9
+    ],
+    [
+     -19.14,
+     0.0,
+     -4.9
+    ],
+    [
+     -19.14,
+     0.0,
+     -9.4
+    ]
+   ]
+  },
+  {
+   "name": "rail_ladder_hatch",
+   "kind": "edge",
+   "height": 1.1,
+   "module": "walkways",
+   "points": [
+    [
+     -1.76,
+     0.0,
+     -16.95
+    ],
+    [
+     -1.76,
+     0.0,
+     -15.99
+    ],
+    [
+     -0.74,
+     0.0,
+     -15.99
+    ],
+    [
+     -0.74,
+     0.0,
+     -16.95
+    ]
+   ]
+  },
+  {
+   "name": "rail_lower_south",
+   "kind": "edge",
+   "height": 1.1,
+   "module": "walkways",
+   "points": [
+    [
+     20.94,
+     -5.0,
+     16.94
+    ],
+    [
+     -20.94,
+     -5.0,
+     16.94
+    ]
+   ]
+  },
+  {
+   "name": "rail_lower_east",
+   "kind": "edge",
+   "height": 1.1,
+   "module": "walkways",
+   "points": [
+    [
+     20.94,
+     -5.0,
+     16.94
+    ],
+    [
+     20.94,
+     -5.0,
+     -16.94
+    ]
+   ]
+  },
+  {
+   "name": "rail_upper_north_east",
+   "kind": "edge",
+   "height": 1.1,
+   "module": "deck_upper",
+   "points": [
+    [
+     -8.45,
+     4.5,
+     -8.35
+    ],
+    [
+     8.45,
+     4.5,
+     -8.35
+    ],
+    [
+     8.45,
+     4.5,
+     3.95
+    ],
+    [
+     9.8,
+     4.5,
+     3.95
+    ],
+    [
+     9.8,
+     4.5,
+     5.1
+    ]
+   ]
+  },
+  {
+   "name": "rail_upper_inner",
+   "kind": "edge",
+   "height": 1.1,
+   "module": "deck_upper",
+   "points": [
+    [
+     8.45,
+     4.5,
+     5.1
+    ],
+    [
+     8.45,
+     4.5,
+     5.45
+    ],
+    [
+     5.45,
+     4.5,
+     5.45
+    ],
+    [
+     5.45,
+     4.5,
+     -5.35
+    ],
+    [
+     -5.35,
+     4.5,
+     -5.35
+    ],
+    [
+     -5.35,
+     4.5,
+     -4.25
+    ],
+    [
+     -8.45,
+     4.5,
+     -4.25
+    ],
+    [
+     -9.8,
+     4.5,
+     -4.25
+    ],
+    [
+     -9.8,
+     4.5,
+     -5.35
+    ],
+    [
+     -8.45,
+     4.5,
+     -5.35
+    ],
+    [
+     -8.45,
+     4.5,
+     -6.45
+    ]
+   ]
+  },
+  {
+   "name": "rail_upper_bridge_north",
+   "kind": "edge",
+   "height": 1.1,
+   "module": "deck_upper",
+   "points": [
+    [
+     -8.45,
+     4.5,
+     -7.55
+    ],
+    [
+     -16.15,
+     4.5,
+     -7.55
+    ],
+    [
+     -16.15,
+     4.5,
+     -10.35
+    ]
+   ]
+  },
+  {
+   "name": "rail_upper_bridge_south",
+   "kind": "edge",
+   "height": 1.1,
+   "module": "deck_upper",
+   "points": [
+    [
+     -8.45,
+     4.5,
+     -6.45
+    ],
+    [
+     -15.05,
+     4.5,
+     -6.45
+    ],
+    [
+     -15.05,
+     4.5,
+     -10.35
+    ]
+   ]
+  },
+  {
+   "name": "rail_crane_platform",
+   "kind": "edge",
+   "height": 1.1,
+   "module": "crane",
+   "points": [
+    [
+     -19.55,
+     4.5,
+     -10.45
+    ],
+    [
+     -19.55,
+     4.5,
+     -15.55
+    ],
+    [
+     -14.45,
+     4.5,
+     -15.55
+    ],
+    [
+     -14.45,
+     4.5,
+     -10.45
+    ],
+    [
+     -15.05,
+     4.5,
+     -10.45
+    ]
+   ]
+  }
+ ],
+ "chainGaps": [
+  {
+   "name": "chain_main_north",
+   "a": [
+    -10.4,
+    0.0,
+    -17.94
+   ],
+   "b": [
+    -9.2,
+    0.0,
+    -17.94
+   ]
+  },
+  {
+   "name": "chain_main_south",
+   "a": [
+    10.4,
+    0.0,
+    17.94
+   ],
+   "b": [
+    9.2,
+    0.0,
+    17.94
+   ]
+  },
+  {
+   "name": "chain_main_west",
+   "a": [
+    -21.94,
+    0.0,
+    5.8
+   ],
+   "b": [
+    -21.94,
+    0.0,
+    4.6
+   ]
+  }
+ ],
+ "shelters": [
+  {
+   "name": "bulkhead_west_north",
+   "min": [
+    -21.05,
+    -5.0,
+    -17.0
+   ],
+   "max": [
+    -20.95,
+    -3.0,
+    -1.2
+   ]
+  },
+  {
+   "name": "bulkhead_west_south",
+   "min": [
+    -21.05,
+    -5.0,
+    1.2
+   ],
+   "max": [
+    -20.95,
+    -3.0,
+    17.0
+   ]
+  },
+  {
+   "name": "bulkhead_north",
+   "min": [
+    -21.05,
+    -5.0,
+    -17.05
+   ],
+   "max": [
+    21.0,
+    -3.0,
+    -16.95
+   ]
+  }
+ ],
+ "props": [
+  {
+   "name": "cabin",
+   "kind": "prop",
+   "min": [
+    -8.0,
+    0.0,
+    10.0
+   ],
+   "max": [
+    4.0,
+    3.0,
+    17.0
+   ]
+  },
+  {
+   "name": "crane_pedestal",
+   "kind": "prop",
+   "min": [
+    -18.4,
+    0.0,
+    -14.4
+   ],
+   "max": [
+    -15.6,
+    4.5,
+    -11.6
+   ]
+  },
+  {
+   "name": "pump_skid",
+   "kind": "prop",
+   "min": [
+    -17.0,
+    -5.0,
+    8.5
+   ],
+   "max": [
+    -12.5,
+    -3.1,
+    12.5
+   ]
+  },
+  {
+   "name": "pipe_rack_a",
+   "kind": "prop",
+   "min": [
+    -6.5,
+    -5.0,
+    12.2
+   ],
+   "max": [
+    4.5,
+    -3.7,
+    14.0
+   ]
+  },
+  {
+   "name": "pipe_rack_b",
+   "kind": "prop",
+   "min": [
+    -6.5,
+    -5.0,
+    14.4
+   ],
+   "max": [
+    4.5,
+    -3.7,
+    16.2
+   ]
+  },
+  {
+   "name": "manifold_a",
+   "kind": "prop",
+   "min": [
+    6.3,
+    0.0,
+    -14.6
+   ],
+   "max": [
+    11.7,
+    1.5,
+    -11.6
+   ]
+  },
+  {
+   "name": "manifold_b",
+   "kind": "prop",
+   "min": [
+    -14.5,
+    0.0,
+    -17.2
+   ],
+   "max": [
+    -9.5,
+    1.5,
+    -14.6
+   ]
+  },
+  {
+   "name": "manifold_c",
+   "kind": "prop",
+   "min": [
+    10.8,
+    -5.0,
+    0.4
+   ],
+   "max": [
+    13.6,
+    -3.5,
+    5.6
+   ]
+  },
+  {
+   "name": "derrick_leg_sw",
+   "kind": "prop",
+   "min": [
+    -5.25,
+    0.0,
+    4.75
+   ],
+   "max": [
+    -4.75,
+    38.0,
+    5.25
+   ]
+  },
+  {
+   "name": "derrick_leg_se",
+   "kind": "prop",
+   "min": [
+    4.75,
+    0.0,
+    4.75
+   ],
+   "max": [
+    5.25,
+    38.0,
+    5.25
+   ]
+  },
+  {
+   "name": "derrick_leg_nw",
+   "kind": "prop",
+   "min": [
+    -5.25,
+    0.0,
+    -5.25
+   ],
+   "max": [
+    -4.75,
+    38.0,
+    -4.75
+   ]
+  },
+  {
+   "name": "derrick_leg_ne",
+   "kind": "prop",
+   "min": [
+    4.75,
+    0.0,
+    -5.25
+   ],
+   "max": [
+    5.25,
+    38.0,
+    -4.75
+   ]
+  },
+  {
+   "name": "drawworks",
+   "kind": "prop",
+   "min": [
+    -2.3,
+    0.0,
+    -4.75
+   ],
+   "max": [
+    2.3,
+    2.1,
+    -3.45
+   ]
+  },
+  {
+   "name": "doghouse",
+   "kind": "prop",
+   "min": [
+    -7.7,
+    0.0,
+    0.8
+   ],
+   "max": [
+    -5.4,
+    2.5,
+    3.4
+   ]
+  },
+  {
+   "name": "rotary_table",
+   "kind": "prop",
+   "min": [
+    -1.15,
+    0.0,
+    -1.15
+   ],
+   "max": [
+    1.15,
+    0.35,
+    1.15
+   ]
+  },
+  {
+   "name": "flare_boom_base",
+   "kind": "prop",
+   "min": [
+    20.6,
+    0.0,
+    -17.9
+   ],
+   "max": [
+    22.0,
+    1.6,
+    -17.0
+   ]
+  },
+  {
+   "name": "searchlight_post",
+   "kind": "prop",
+   "min": [
+    16.85,
+    0.0,
+    15.85
+   ],
+   "max": [
+    17.15,
+    5.2,
+    16.15
+   ]
+  },
+  {
+   "name": "capsule_gantry_w",
+   "kind": "prop",
+   "min": [
+    -19.9,
+    0.0,
+    11.0
+   ],
+   "max": [
+    -19.6,
+    7.3,
+    15.8
+   ]
+  },
+  {
+   "name": "capsule_gantry_e",
+   "kind": "prop",
+   "min": [
+    -16.4,
+    0.0,
+    11.0
+   ],
+   "max": [
+    -16.1,
+    7.3,
+    15.8
+   ]
+  },
+  {
+   "name": "capsule_winch",
+   "kind": "prop",
+   "min": [
+    -18.7,
+    0.0,
+    9.5
+   ],
+   "max": [
+    -17.3,
+    1.2,
+    10.5
+   ]
+  },
+  {
+   "name": "gas_node_0",
+   "kind": "prop",
+   "min": [
+    8.6,
+    0.0,
+    -10.4
+   ],
+   "max": [
+    9.4,
+    1.7,
+    -9.6
+   ]
+  },
+  {
+   "name": "gas_node_1",
+   "kind": "prop",
+   "min": [
+    -12.4,
+    0.0,
+    -13.4
+   ],
+   "max": [
+    -11.6,
+    1.7,
+    -12.6
+   ]
+  },
+  {
+   "name": "gas_node_2",
+   "kind": "prop",
+   "min": [
+    15.6,
+    -5.0,
+    2.6
+   ],
+   "max": [
+    16.4,
+    -3.3,
+    3.4
+   ]
+  },
+  {
+   "name": "upper_column_0",
+   "kind": "prop",
+   "min": [
+    -8.48,
+    0.0,
+    -8.38
+   ],
+   "max": [
+    -8.22,
+    4.5,
+    -8.12
+   ]
+  },
+  {
+   "name": "upper_column_1",
+   "kind": "prop",
+   "min": [
+    -0.13,
+    0.0,
+    -8.38
+   ],
+   "max": [
+    0.13,
+    4.5,
+    -8.12
+   ]
+  },
+  {
+   "name": "upper_column_2",
+   "kind": "prop",
+   "min": [
+    8.22,
+    0.0,
+    -8.38
+   ],
+   "max": [
+    8.48,
+    4.5,
+    -8.12
+   ]
+  },
+  {
+   "name": "upper_column_3",
+   "kind": "prop",
+   "min": [
+    8.22,
+    0.0,
+    -1.63
+   ],
+   "max": [
+    8.48,
+    4.5,
+    -1.37
+   ]
+  },
+  {
+   "name": "upper_column_4",
+   "kind": "prop",
+   "min": [
+    8.22,
+    0.0,
+    5.22
+   ],
+   "max": [
+    8.48,
+    4.5,
+    5.48
+   ]
+  },
+  {
+   "name": "upper_column_5",
+   "kind": "prop",
+   "min": [
+    -8.48,
+    0.0,
+    -4.48
+   ],
+   "max": [
+    -8.22,
+    4.5,
+    -4.22
+   ]
+  },
+  {
+   "name": "upper_column_6",
+   "kind": "prop",
+   "min": [
+    -8.48,
+    0.0,
+    -6.03
+   ],
+   "max": [
+    -8.22,
+    4.5,
+    -5.77
+   ]
+  },
+  {
+   "name": "upper_column_7",
+   "kind": "prop",
+   "min": [
+    5.42,
+    0.0,
+    -5.68
+   ],
+   "max": [
+    5.68,
+    4.5,
+    -5.42
+   ]
+  },
+  {
+   "name": "upper_column_8",
+   "kind": "prop",
+   "min": [
+    -5.68,
+    0.0,
+    -5.68
+   ],
+   "max": [
+    -5.42,
+    4.5,
+    -5.42
+   ]
+  },
+  {
+   "name": "main_column_0",
+   "kind": "prop",
+   "min": [
+    17.9,
+    -5.0,
+    13.9
+   ],
+   "max": [
+    20.1,
+    0.0,
+    16.1
+   ]
+  },
+  {
+   "name": "main_column_1",
+   "kind": "prop",
+   "min": [
+    -20.1,
+    -5.0,
+    13.9
+   ],
+   "max": [
+    -17.9,
+    0.0,
+    16.1
+   ]
+  },
+  {
+   "name": "main_column_2",
+   "kind": "prop",
+   "min": [
+    17.9,
+    -5.0,
+    -16.1
+   ],
+   "max": [
+    20.1,
+    0.0,
+    -13.9
+   ]
+  },
+  {
+   "name": "main_column_3",
+   "kind": "prop",
+   "min": [
+    -20.1,
+    -5.0,
+    -16.1
+   ],
+   "max": [
+    -17.9,
+    0.0,
+    -13.9
+   ]
+  },
+  {
+   "name": "main_column_4",
+   "kind": "prop",
+   "min": [
+    18.55,
+    -5.0,
+    -0.45
+   ],
+   "max": [
+    19.45,
+    0.0,
+    0.45
+   ]
+  },
+  {
+   "name": "main_column_5",
+   "kind": "prop",
+   "min": [
+    -19.45,
+    -5.0,
+    -0.45
+   ],
+   "max": [
+    -18.55,
+    0.0,
+    0.45
+   ]
+  },
+  {
+   "name": "main_column_6",
+   "kind": "prop",
+   "min": [
+    -0.45,
+    -5.0,
+    14.55
+   ],
+   "max": [
+    0.45,
+    0.0,
+    15.45
+   ]
+  },
+  {
+   "name": "main_column_7",
+   "kind": "prop",
+   "min": [
+    -0.45,
+    -5.0,
+    -15.45
+   ],
+   "max": [
+    0.45,
+    0.0,
+    -14.55
+   ]
+  },
+  {
+   "name": "main_column_8",
+   "kind": "prop",
+   "min": [
+    9.05,
+    -5.0,
+    14.55
+   ],
+   "max": [
+    9.95,
+    0.0,
+    15.45
+   ]
+  },
+  {
+   "name": "main_column_9",
+   "kind": "prop",
+   "min": [
+    -9.95,
+    -5.0,
+    14.55
+   ],
+   "max": [
+    -9.05,
+    0.0,
+    15.45
+   ]
+  },
+  {
+   "name": "main_column_10",
+   "kind": "prop",
+   "min": [
+    9.05,
+    -5.0,
+    -15.45
+   ],
+   "max": [
+    9.95,
+    0.0,
+    -14.55
+   ]
+  },
+  {
+   "name": "main_column_11",
+   "kind": "prop",
+   "min": [
+    -9.95,
+    -5.0,
+    -15.45
+   ],
+   "max": [
+    -9.05,
+    0.0,
+    -14.55
+   ]
+  },
+  {
+   "name": "main_column_12",
+   "kind": "prop",
+   "min": [
+    18.55,
+    -5.0,
+    7.05
+   ],
+   "max": [
+    19.45,
+    0.0,
+    7.95
+   ]
+  },
+  {
+   "name": "main_column_13",
+   "kind": "prop",
+   "min": [
+    -19.45,
+    -5.0,
+    7.05
+   ],
+   "max": [
+    -18.55,
+    0.0,
+    7.95
+   ]
+  },
+  {
+   "name": "main_column_14",
+   "kind": "prop",
+   "min": [
+    18.55,
+    -5.0,
+    -7.95
+   ],
+   "max": [
+    19.45,
+    0.0,
+    -7.05
+   ]
+  },
+  {
+   "name": "main_column_15",
+   "kind": "prop",
+   "min": [
+    -19.45,
+    -5.0,
+    -7.95
+   ],
+   "max": [
+    -18.55,
+    0.0,
+    -7.05
+   ]
+  }
+ ],
+ "capsule": {
+  "davit": [
+   -18.0,
+   0.0,
+   12.9
+  ],
+  "body": [
+   -18.0,
+   3.56,
+   14.2
+  ],
+  "bodyNode": "capsule_body",
+  "bow": [
+   -18.0,
+   2.06,
+   16.7981
+  ],
+  "launchDirection": [
+   0.0,
+   -0.5,
+   0.866
+  ],
+  "lever": [
+   -16.0,
+   1.1,
+   10.2
+  ],
+  "rampEnd": [
+   -18.0,
+   -2.04,
+   21.6
+  ]
+ },
+ "searchlightMounts": [
+  {
+   "index": 0,
+   "position": [
+    -5.4,
+    21.0,
+    5.4
+   ],
+   "aim": [
+    30.0,
+    -11.0,
+    30.0
+   ],
+   "mount": "derrick racking board, SW crow's nest"
+  },
+  {
+   "index": 1,
+   "position": [
+    5.4,
+    21.0,
+    -5.4
+   ],
+   "aim": [
+    -30.0,
+    -11.0,
+    -30.0
+   ],
+   "mount": "derrick racking board, NE crow's nest"
+  },
+  {
+   "index": 2,
+   "position": [
+    -3.2,
+    31.0,
+    -3.2
+   ],
+   "aim": [
+    40.0,
+    -8.0,
+    10.0
+   ],
+   "mount": "derrick upper crow's nest, NW"
+  },
+  {
+   "index": 3,
+   "position": [
+    3.2,
+    31.0,
+    3.2
+   ],
+   "aim": [
+    -40.0,
+    -8.0,
+    -10.0
+   ],
+   "mount": "derrick upper crow's nest, SE"
+  },
+  {
+   "index": 4,
+   "position": [
+    -9.0,
+    15.0,
+    10.0
+   ],
+   "aim": [
+    -10.0,
+    -11.0,
+    34.0
+   ],
+   "mount": "crane boom head"
+  },
+  {
+   "index": 5,
+   "position": [
+    17.0,
+    6.0,
+    16.0
+   ],
+   "aim": [
+    10.0,
+    -11.0,
+    40.0
+   ],
+   "mount": "searchlight post, SE corner"
+  }
+ ],
+ "gasNodes": [
+  {
+   "index": 0,
+   "position": [
+    9.0,
+    0.0,
+    -10.0
+   ],
+   "yaw": 0.0,
+   "leak": [
+    9.0,
+    1.22,
+    -9.48
+   ],
+   "valve": [
+    9.713,
+    0.86,
+    -10.0
+   ],
+   "clearRadius": 1.5
+  },
+  {
+   "index": 1,
+   "position": [
+    -12.0,
+    0.0,
+    -13.0
+   ],
+   "yaw": 0.0,
+   "leak": [
+    -12.0,
+    1.22,
+    -12.48
+   ],
+   "valve": [
+    -11.287,
+    0.86,
+    -13.0
+   ],
+   "clearRadius": 1.5
+  },
+  {
+   "index": 2,
+   "position": [
+    16.0,
+    -5.0,
+    3.0
+   ],
+   "yaw": 1.570796,
+   "leak": [
+    16.52,
+    -3.78,
+    3.0
+   ],
+   "valve": [
+    16.0,
+    -4.14,
+    2.287
+   ],
+   "clearRadius": 1.5
+  }
+ ],
+ "flare": {
+  "base": [
+   22.0,
+   0.0,
+   -18.0
+  ],
+  "tip": [
+   34.0,
+   14.0,
+   -26.0
+  ],
+  "tipSocket": "socket_flare"
+ },
+ "crane": {
+  "pedestal": [
+   -17.0,
+   0.0,
+   -13.0
+  ],
+  "slewPivot": [
+   -17.0,
+   4.9,
+   -13.0
+  ],
+  "slewNode": "crane_upper",
+  "boomTip": [
+   -9.0,
+   15.0,
+   10.0
+  ],
+  "hook": [
+   -9.21,
+   7.15,
+   9.38
+  ]
+ },
+ "derrick": {
+  "baseHalf": 5.0,
+  "topY": 38.0,
+  "topHalf": 1.8,
+  "rackingBoardY": 20.2,
+  "crownY": 37.2
+ },
+ "cabin": {
+  "minX": -8.0,
+  "maxX": 4.0,
+  "minZ": 10.0,
+  "maxZ": 17.0,
+  "height": 3.0
+ }
+}

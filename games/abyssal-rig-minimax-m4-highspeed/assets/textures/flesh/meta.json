@@ -1,0 +1,25 @@
+{
+ "id": "flesh",
+ "size": 512,
+ "tile_m": 0.5,
+ "height_range_m": 0.002464,
+ "roughness": [
+  0.158,
+  0.245,
+  0.329
+ ],
+ "metalness_mean": 0.0,
+ "ao_mean": 0.917,
+ "albedo_mean_srgb": [
+  72,
+  26,
+  41
+ ],
+ "seam_score": {
+  "albedo": 0.8,
+  "normal": 0.99,
+  "roughness": 0.96,
+  "metalness": 0.0,
+  "height_ao": 0.94
+ }
+}

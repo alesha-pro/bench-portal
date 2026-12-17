@@ -1,0 +1,25 @@
+{
+ "id": "weapon_steel",
+ "size": 1024,
+ "tile_m": 0.22,
+ "height_range_m": 7e-05,
+ "roughness": [
+  0.175,
+  0.351,
+  0.443
+ ],
+ "metalness_mean": 0.999,
+ "ao_mean": 1.0,
+ "albedo_mean_srgb": [
+  77,
+  80,
+  85
+ ],
+ "seam_score": {
+  "albedo": 0.88,
+  "normal": 0.99,
+  "roughness": 1.16,
+  "metalness": 1.36,
+  "height_ao": 1.12
+ }
+}

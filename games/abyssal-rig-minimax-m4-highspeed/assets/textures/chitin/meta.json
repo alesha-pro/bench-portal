@@ -1,0 +1,25 @@
+{
+ "id": "chitin",
+ "size": 512,
+ "tile_m": 0.7,
+ "height_range_m": 0.002708,
+ "roughness": [
+  0.145,
+  0.214,
+  0.34
+ ],
+ "metalness_mean": 0.053,
+ "ao_mean": 0.986,
+ "albedo_mean_srgb": [
+  18,
+  34,
+  39
+ ],
+ "seam_score": {
+  "albedo": 0.91,
+  "normal": 0.9,
+  "roughness": 0.91,
+  "metalness": 1.26,
+  "height_ao": 0.93
+ }
+}

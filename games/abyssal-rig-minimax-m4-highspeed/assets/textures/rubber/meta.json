@@ -1,0 +1,25 @@
+{
+ "id": "rubber",
+ "size": 512,
+ "tile_m": 0.6,
+ "height_range_m": 0.000949,
+ "roughness": [
+  0.752,
+  0.833,
+  0.871
+ ],
+ "metalness_mean": 0.0,
+ "ao_mean": 0.938,
+ "albedo_mean_srgb": [
+  53,
+  51,
+  48
+ ],
+ "seam_score": {
+  "albedo": 0.16,
+  "normal": 0.36,
+  "roughness": 0.99,
+  "metalness": 0.0,
+  "height_ao": 0.37
+ }
+}

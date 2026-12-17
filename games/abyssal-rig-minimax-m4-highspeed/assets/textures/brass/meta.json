@@ -1,0 +1,25 @@
+{
+ "id": "brass",
+ "size": 512,
+ "tile_m": 0.2,
+ "height_range_m": 9.4e-05,
+ "roughness": [
+  0.225,
+  0.331,
+  0.699
+ ],
+ "metalness_mean": 0.892,
+ "ao_mean": 0.999,
+ "albedo_mean_srgb": [
+  181,
+  145,
+  75
+ ],
+ "seam_score": {
+  "albedo": 1.19,
+  "normal": 1.02,
+  "roughness": 1.09,
+  "metalness": 1.07,
+  "height_ao": 1.04
+ }
+}

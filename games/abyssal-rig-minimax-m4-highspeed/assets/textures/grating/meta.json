@@ -1,0 +1,26 @@
+{
+ "id": "grating",
+ "size": 1024,
+ "tile_m": 1.0,
+ "height_range_m": 0.03006,
+ "roughness": [
+  0.358,
+  0.815,
+  0.846
+ ],
+ "metalness_mean": 0.205,
+ "ao_mean": 0.619,
+ "albedo_mean_srgb": [
+  74,
+  76,
+  79
+ ],
+ "seam_score": {
+  "albedo": 0.13,
+  "normal": 0.01,
+  "roughness": 0.58,
+  "metalness": 0.04,
+  "height_ao": 0.0
+ },
+ "note": "30 mm deep bars; gaps are opaque black (albedo 6,6,7)"
+}

@@ -1,0 +1,25 @@
+{
+ "id": "steel_rusty",
+ "size": 1024,
+ "tile_m": 2.5,
+ "height_range_m": 0.002259,
+ "roughness": [
+  0.734,
+  0.85,
+  0.88
+ ],
+ "metalness_mean": 0.117,
+ "ao_mean": 0.997,
+ "albedo_mean_srgb": [
+  78,
+  47,
+  33
+ ],
+ "seam_score": {
+  "albedo": 0.91,
+  "normal": 0.97,
+  "roughness": 1.04,
+  "metalness": 1.14,
+  "height_ao": 1.01
+ }
+}

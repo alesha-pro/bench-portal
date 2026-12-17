@@ -1,0 +1,25 @@
+{
+ "id": "steel_galv",
+ "size": 768,
+ "tile_m": 1.2,
+ "height_range_m": 0.001489,
+ "roughness": [
+  0.25,
+  0.387,
+  0.689
+ ],
+ "metalness_mean": 0.898,
+ "ao_mean": 0.995,
+ "albedo_mean_srgb": [
+  151,
+  155,
+  161
+ ],
+ "seam_score": {
+  "albedo": 1.12,
+  "normal": 1.1,
+  "roughness": 1.1,
+  "metalness": 1.1,
+  "height_ao": 1.1
+ }
+}

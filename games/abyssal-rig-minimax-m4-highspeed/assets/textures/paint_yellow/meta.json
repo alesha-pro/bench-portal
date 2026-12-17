@@ -1,0 +1,25 @@
+{
+ "id": "paint_yellow",
+ "size": 768,
+ "tile_m": 2.0,
+ "height_range_m": 0.000741,
+ "roughness": [
+  0.468,
+  0.537,
+  0.846
+ ],
+ "metalness_mean": 0.019,
+ "ao_mean": 0.999,
+ "albedo_mean_srgb": [
+  142,
+  105,
+  35
+ ],
+ "seam_score": {
+  "albedo": 0.84,
+  "normal": 0.92,
+  "roughness": 0.98,
+  "metalness": 0.79,
+  "height_ao": 0.95
+ }
+}

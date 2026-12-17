@@ -1,0 +1,25 @@
+{
+ "id": "paint_red",
+ "size": 768,
+ "tile_m": 2.0,
+ "height_range_m": 0.000743,
+ "roughness": [
+  0.475,
+  0.543,
+  0.86
+ ],
+ "metalness_mean": 0.029,
+ "ao_mean": 0.998,
+ "albedo_mean_srgb": [
+  107,
+  49,
+  41
+ ],
+ "seam_score": {
+  "albedo": 1.17,
+  "normal": 1.24,
+  "roughness": 1.18,
+  "metalness": 1.26,
+  "height_ao": 1.21
+ }
+}

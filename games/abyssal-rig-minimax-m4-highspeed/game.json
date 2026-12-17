@@ -1,0 +1,12 @@
+{
+  "slug": "abyssal-rig-minimax-m4-highspeed",
+  "title": "ABYSSAL RIG 3D",
+  "category": "action-sandbox",
+  "model": "MiniMax-M4-Highspeed",
+  "version": "December 2026",
+  "summary": "Hold on as 15-meter waves slam into a North Sea oil rig. Seal gas leaks and fight your way to the escape capsule.",
+  "description": "A first-person survival game built by a 10-agent swarm of MiniMax-M4-Highspeed at maximum effort. Through a bodycam, track creatures on the storm-battered decks and pin them with a harpoon. Click to look around, move with WASD, hold Shift to sprint, press F to hang on and E to interact.",
+  "accent": "#7fb7c4",
+  "cover": "cover.webp",
+  "tags": ["Survival", "Bodycam", "Three.js", "WebGL2"]
+}

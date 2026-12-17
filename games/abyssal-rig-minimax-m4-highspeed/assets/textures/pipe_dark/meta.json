@@ -1,0 +1,25 @@
+{
+ "id": "pipe_dark",
+ "size": 512,
+ "tile_m": 1.2,
+ "height_range_m": 0.000568,
+ "roughness": [
+  0.344,
+  0.421,
+  0.636
+ ],
+ "metalness_mean": 0.012,
+ "ao_mean": 0.999,
+ "albedo_mean_srgb": [
+  47,
+  47,
+  50
+ ],
+ "seam_score": {
+  "albedo": 1.4,
+  "normal": 1.29,
+  "roughness": 1.05,
+  "metalness": 2.06,
+  "height_ao": 1.09
+ }
+}

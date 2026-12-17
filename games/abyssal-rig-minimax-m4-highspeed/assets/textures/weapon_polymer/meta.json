@@ -1,0 +1,25 @@
+{
+ "id": "weapon_polymer",
+ "size": 768,
+ "tile_m": 0.18,
+ "height_range_m": 0.00015,
+ "roughness": [
+  0.408,
+  0.675,
+  0.743
+ ],
+ "metalness_mean": 0.0,
+ "ao_mean": 0.948,
+ "albedo_mean_srgb": [
+  41,
+  41,
+  42
+ ],
+ "seam_score": {
+  "albedo": 0.89,
+  "normal": 1.0,
+  "roughness": 0.97,
+  "metalness": 0.0,
+  "height_ao": 0.94
+ }
+}
