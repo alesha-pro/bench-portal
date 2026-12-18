@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta name="theme-color" content="#05070a" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%230b0f14'/%3E%3Cpath d='M3 10l4-5 2 3 4-4v8H3z' fill='%23e8eef5'/%3E%3C/svg%3E" />
+    <title>Realistic Racing 3D</title>
+    <style>:root{--lightningcss-light: ;--lightningcss-dark:initial;color-scheme:dark}html,body{color:#f2f5f8;background:#05070a;width:100%;height:100%;margin:0;font-family:Inter,Segoe UI,system-ui,-apple-system,sans-serif;overflow:hidden}#app{position:fixed;inset:0;overflow:hidden}#scene-canvas{touch-action:none;width:100%;height:100%;display:block}#hud-root{pointer-events:none;z-index:10;position:fixed;inset:0}#boot-overlay{z-index:50;background:radial-gradient(circle at 50% 40%,#121a24 0%,#05070a 70%);flex-direction:column;justify-content:center;align-items:center;gap:14px;transition:opacity .5s;display:flex;position:fixed;inset:0}#boot-overlay.hidden{opacity:0;pointer-events:none}#boot-overlay .title{letter-spacing:.42em;text-transform:uppercase;color:#9fb3c8;font-size:13px}#boot-overlay .bar{background:#ffffff1f;width:180px;height:2px;overflow:hidden}#boot-overlay .bar:after{content:"";background:#e9eef4;width:40%;height:100%;animation:1.1s ease-in-out infinite boot-slide;display:block}@keyframes boot-slide{0%{transform:translate(-120%)}to{transform:translate(320%)}}</style>
+    <script type="module" crossorigin src="./assets/index-CliLO-sz.js"></script>
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="scene-canvas"></canvas>
+      <div id="hud-root"></div>
+    </div>
+    <div id="boot-overlay">
+      <div class="title">Preparing grid</div>
+      <div class="bar"></div>
+    </div>
+  </body>
+</html>

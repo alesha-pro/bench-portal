@@ -1,0 +1,12 @@
+{
+  "slug": "midnight-drift-deepseek-v41-flash",
+  "title": "Midnight Drift: Underground",
+  "category": "racing",
+  "model": "DeepSeek V4.1",
+  "version": "v4 · Rainy Megacity",
+  "summary": "3D street racing in a rainy neon megacity with underglow, nitro, city traffic, police cruisers, and handbrake drifting.",
+  "description": "Night street racing through a rain-soaked neon megacity with puddles, reflections, underglow lighting, nitro exhaust flames, city traffic, patrol cruisers, rivals, and three weather presets (Midnight Downpour, After-Rain Dusk, and Dawn Mist). Built by a team of DeepSeek V4.1 Flash 1214 agents using Three.js, WebGL2, procedural Blender GLB models, responsive steering with controllable handbrake drift physics, and procedural WebAudio engine and city soundscapes. Drive with WASD or arrows, hold Space to drift, Shift for nitro, C to switch camera, 1-3 for weather, R to restart, and P to pause.",
+  "accent": "#00e5ff",
+  "tags": ["Three.js", "WebGL2", "Blender", "Racing", "Drifting"],
+  "cover": "cover.webp"
+}

@@ -1,0 +1,18 @@
+{
+  "models": {
+    "hero_car": true,
+    "rival_car": true,
+    "track_props": true,
+    "city_buildings": true,
+    "city_props": true
+  },
+  "textures": {
+    "asphalt": true,
+    "sidewalk": true,
+    "facade_atlas": true,
+    "neon_signs": true,
+    "kerb": true,
+    "concrete": true,
+    "markings": true
+  }
+}
