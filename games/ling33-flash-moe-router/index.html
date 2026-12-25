@@ -7,7 +7,7 @@
 <style>
   html,body{margin:0;padding:0;width:100vw;height:100vh;overflow:hidden;background:#050811;}
   body{position:relative;}
-  #stage{width:100vw;height:100vh;display:block;object-fit:cover;}
+  #stage{width:100vw;height:100vh;display:block;object-fit:contain;}
 </style>
 </head>
 <body>
@@ -1395,7 +1395,7 @@ ctx = stage.getContext('2d', { alpha: false });
 /* ------------------------------ interaction ------------------------------ */
 function toCanvas(cx, cy) {
   const r = stage.getBoundingClientRect();
-  const s = Math.max(r.width / W, r.height / H) || 1;
+  const s = Math.min(r.width / W, r.height / H) || 1;
   const ox = (r.width - W * s) / 2, oy = (r.height - H * s) / 2;
   return { x: (cx - r.left - ox) / s, y: (cy - r.top - oy) / s };
 }

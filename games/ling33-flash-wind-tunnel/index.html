@@ -6,7 +6,7 @@
 <title>Real-Time Lattice-Boltzmann Aerodynamic Wind Tunnel</title>
 <style>
 html,body{margin:0;padding:0;width:100vw;height:100vh;overflow:hidden;background:#050811;}
-#stage{width:100vw;height:100vh;display:block;object-fit:cover;}
+#stage{width:100vw;height:100vh;display:block;object-fit:contain;}
 </style>
 </head>
 <body>
@@ -1252,7 +1252,7 @@ requestAnimationFrame(loop);
 /* ========================== interaction ========================== */
 function toCanvas(e){
   const r=stage.getBoundingClientRect();
-  const sc=Math.max(r.width/W,r.height/H);
+  const sc=Math.min(r.width/W,r.height/H);
   const dw=W*sc,dh=H*sc;
   const ox=r.left+(r.width-dw)/2, oy=r.top+(r.height-dh)/2;
   return [(e.clientX-ox)/sc,(e.clientY-oy)/sc];
