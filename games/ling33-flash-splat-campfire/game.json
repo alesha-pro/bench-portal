@@ -1,0 +1,19 @@
+{
+  "slug": "ling33-flash-splat-campfire",
+  "title": "Gaussian Splat Campfire (GLSL)",
+  "category": "visuals",
+  "model": "Ling-3.3-Flash",
+  "version": "December 2026",
+  "summary": "Procedural 3D oriented Gaussian-style splat diorama of a moonlit pine forest clearing around a flickering campfire with rising sparks, smoke, tent, and fireflies.",
+  "description": "Single-file offline WebGL2 procedural 3D Gaussian splatting scene by Ling-3.3-Flash (`Ling-3.3-flash-1225`). Depth-sorts thousands of oriented 3D anisotropic ellipsoids in real time with dynamic warm firelight against cool silver moonlight, glowing embers, fireflies, and ACES tonemapping.",
+  "accent": "#ff7b29",
+  "tags": [
+    "GLSL",
+    "WebGL2",
+    "Gaussian Splats",
+    "3DGS",
+    "Single-File"
+  ],
+  "cover": "cover.png",
+  "checkpoint": "Ling-3.3-flash-1225"
+}

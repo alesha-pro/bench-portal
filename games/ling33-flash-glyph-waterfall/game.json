@@ -1,0 +1,19 @@
+{
+  "slug": "ling33-flash-glyph-waterfall",
+  "title": "Glyph Matrix Waterfall (GLSL)",
+  "category": "visuals",
+  "model": "Ling-3.3-Flash",
+  "version": "December 2026",
+  "summary": "Real-time 3D mountain canyon and waterfall rendered entirely through a custom procedural ASCII/glyph WebGL2 post-processing shader with amber, phosphor green, and ice cyan terminal palettes.",
+  "description": "Single-file offline WebGL2/GLSL non-photorealistic 3D scene by Ling-3.3-Flash (`Ling-3.3-flash-1225`) with zero external textures, fonts, or libraries. Features a raymarched canyon waterfall, pine silhouettes, 3D camera parallax orbit, and interactive palette switching (keys 1, 2, 3).",
+  "accent": "#ffb347",
+  "tags": [
+    "GLSL",
+    "WebGL2",
+    "ASCII Shader",
+    "NPR",
+    "Single-File"
+  ],
+  "cover": "cover.png",
+  "checkpoint": "Ling-3.3-flash-1225"
+}

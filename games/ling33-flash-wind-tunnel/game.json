@@ -1,0 +1,19 @@
+{
+  "slug": "ling33-flash-wind-tunnel",
+  "title": "Lattice-Boltzmann Wind Tunnel CFD",
+  "category": "visuals",
+  "model": "Ling-3.3-Flash",
+  "version": "December 2026",
+  "summary": "Real-time GPU D2Q9 Lattice-Boltzmann aerodynamic wind tunnel with live von Karman vortex shedding, NACA 2412 airfoil, pressure vectors, streamlines, and interactive AoA/Reynolds sliders.",
+  "description": "Single-file offline WebGL2 floating-point fluid simulator by Ling-3.3-Flash (`Ling-3.3-flash-1225`). Solves 2D D2Q9 Lattice-Boltzmann aerodynamics in real time with vorticity/velocity/pressure visualization layers, draggable airfoil angle of attack, cylinder/wedge obstacle profiles, live CL/CD force arrows, and dual-dye streaklines.",
+  "accent": "#28e5ff",
+  "tags": [
+    "CFD",
+    "WebGL2",
+    "Lattice-Boltzmann",
+    "Physics",
+    "Interactive"
+  ],
+  "cover": "cover.png",
+  "checkpoint": "Ling-3.3-flash-1225"
+}

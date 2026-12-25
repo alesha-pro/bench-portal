@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Phosphor CRT Radar</title>
+<style>
+  html,body{margin:0;padding:0;width:100vw;height:100vh;overflow:hidden;background:#050811;}
+  #stage{width:100vw;height:100vh;display:block;object-fit:cover;}
+</style>
+</head>
+<body>
+<canvas id="stage" width="1920" height="1080"></canvas>
+<script>
+(function(){
+'use strict';
+
+var canvas = document.getElementById('stage');
+var gl = canvas.getContext('webgl2', {
+  preserveDrawingBuffer: true,
+  antialias: false,
+  alpha: false,
+  depth: false,
+  stencil: false,
+  powerPreference: 'high-performance'
+});
+if(!gl){ throw new Error('WebGL2 is not available in this browser.'); }
+
+var W = 1920, H = 1080;
+
+/* ------------------------------------------------------------------ */
+/*  shader helpers                                                     */
+/* ------------------------------------------------------------------ */
+function compileShader(type, src){
+  var sh = gl.createShader(type);
+  gl.shaderSource(sh, src);
+  gl.compileShader(sh);
+  if(!gl.getShaderParameter(sh, gl.COMPILE_STATUS)){
+    var log = gl.getShaderInfoLog(sh) || 'unknown';
+    gl.deleteShader(sh);
+    throw new Error('Shader compile failed: ' + log + '\n' + src);
+  }
+  return sh;
+}
+function buildProgram(vsSrc, fsSrc){
+  var vs = compileShader(gl.VERTEX_SHADER, vsSrc);
+  var fs = compileShader(gl.FRAGMENT_SHADER, fsSrc);
+  var pr = gl.createProgram();
+  gl.attachShader(pr, vs);
+  gl.attachShader(pr, fs);
+  gl.linkProgram(pr);
+  if(!gl.getProgramParameter(pr, gl.LINK_STATUS)){
+    var lg = gl.getProgramInfoLog(pr) || 'unknown';
+    gl.deleteProgram(pr);
+    throw new Error('Program link failed: ' + lg);
+  }
+  gl.deleteShader(vs);
+  gl.deleteShader(fs);
+  return pr;
+}
+function grabUniforms(prog, names){
+  var o = {}, i;
+  for(i = 0; i < names.length; i++){ o[names[i]] = gl.getUniformLocation(prog, names[i]); }
+  return o;
+}
+
+/* ------------------------------------------------------------------ */
+/*  GLSL sources                                                       */
+/* ------------------------------------------------------------------ */
+var VS_FULL = [
+'#version 300 es',
+'precision highp float;',
+'layout(location=0) in vec2 aPos;',
+'void main(){ gl_Position = vec4(aPos, 0.0, 1.0); }'
+].join('\n');
+
+var FS_SCENE = [
+'#version 300 es',
+'precision highp float;',
+'precision highp int;',
+'uniform vec2  uRes;',
+'uniform float uTime;',
+'out vec4 fragColor;',
+'',
+'const float PI   = 3.141592653589793;',
+'const float TAU  = 6.283185307179586;',
+'const float CAMD = 12.0;',
+'const float TANF = 0.1515;',
+'const float PX   = 1.0/540.0;',
+'',
+'mat3 rotX(float a){ float c=cos(a), s=sin(a); return mat3(1.0,0.0,0.0, 0.0,c,s, 0.0,-s,c); }',
+'mat3 rotY(float a){ float c=cos(a), s=sin(a); return mat3(c,0.0,-s, 0.0,1.0,0.0, s,0.0,c); }',
+'mat3 rotZ(float a){ float c=cos(a), s=sin(a); return mat3(c,s,0.0, -s,c,0.0, 0.0,0.0,1.0); }',
+'mat2 rot2(float a){ float c=cos(a), s=sin(a); return mat2(c,-s,s,c); }',
+'',
+'float hash13(vec3 p3){',
+'  p3 = fract(p3*0.1031);',
+'  p3 += dot(p3, p3.zyx+31.32);',
+'  return fract((p3.x+p3.y)*p3.z);',
+'}',
+'float vnoise(vec3 x){',
+'  vec3 i = floor(x);',
+'  vec3 f = fract(x);',
+'  f = f*f*(3.0-2.0*f);',
+'  float n000 = hash13(i);',
+'  float n100 = hash13(i+vec3(1.0,0.0,0.0));',
+'  float n010 = hash13(i+vec3(0.0,1.0,0.0));',
+'  float n110 = hash13(i+vec3(1.0,1.0,0.0));',
+'  float n001 = hash13(i+vec3(0.0,0.0,1.0));',
+'  float n101 = hash13(i+vec3(1.0,0.0,1.0));',
+'  float n011 = hash13(i+vec3(0.0,1.0,1.0));',
+'  float n111 = hash13(i+vec3(1.0,1.0,1.0));',
+'  return mix(mix(mix(n000,n100,f.x), mix(n010,n110,f.x), f.y),',
+'             mix(mix(n001,n101,f.x), mix(n011,n111,f.x), f.y), f.z);',
+'}',
+'float fbm(vec3 p){',
+'  float s = 0.0; float a = 0.5;',
+'  for(int k=0;k<4;k++){',
+'    s += a*vnoise(p);',
+'    p = vec3(rot2(0.7)*p.xy, p.z)*2.02 + vec3(3.1,7.7,1.9);',
+'    a *= 0.5;',
+'  }',
+'  return s;',
+'}',
+'',
+'vec3 phosphor(float i){',
+'  i = max(i, 0.0);',
+'  vec3 lo  = vec3(0.016,0.115,0.058);',
+'  vec3 mid = vec3(0.157,1.000,0.478);',
+'  vec3 hi  = vec3(0.847,1.000,0.910);',
+'  vec3 c = mix(lo, mid, smoothstep(0.02, 0.62, i));',
+'  c = mix(c, hi, smoothstep(0.62, 1.45, i));',
+'  return c*(0.30+0.70*clamp(i,0.0,1.0));',
+'}',
+'',
+'float surfaceDetail(vec3 o, float lod){',
+'  float ay = abs(o.y);',
+'  float lat = asin(clamp(o.y, -1.0, 1.0));',
+'  float lon = atan(o.z, o.x+1e-6);',
+'  float g = 0.0;',
+'  float st15 = PI/12.0;',
+'  float vL = lat/st15;',
+'  float aaL = clamp(fwidth(vL), 1e-5, 0.30);',
+'  g += (1.0 - smoothstep(0.0, aaL*0.85, abs(fract(vL+0.5)-0.5)))*0.60;',
+'  float vO = lon/st15;',
+'  float aaO = clamp(fwidth(vO), 1e-5, 0.30);',
+'  float lonFade = 1.0 - smoothstep(0.70, 0.95, ay);',
+'  g += (1.0 - smoothstep(0.0, aaO*0.85, abs(fract(vO+0.5)-0.5)))*0.60*lonFade;',
+'  float aaE = clamp(fwidth(lat)*1.5, 1e-5, 0.25);',
+'  g += (1.0 - smoothstep(0.0, aaE, abs(lat)))*0.30;',
+'  float e = fbm(o*2.05 + vec3(1.7,9.2,4.3));',
+'  float elev = e;',
+'  if(lod > 0.5){ elev = e*0.72 + fbm(o*5.7 + vec3(8.1,2.2,6.6))*0.28; }',
+'  float land = smoothstep(0.492, 0.545, elev);',
+'  g += land*0.12;',
+'  float aaC = clamp(fwidth(elev), 1e-5, 0.06);',
+'  g += (1.0 - smoothstep(0.0, aaC*1.7, abs(elev-0.518)))*0.80;',
+'  float vc = elev*26.0;',
+'  float aaV = clamp(fwidth(vc), 1e-5, 0.55);',
+'  g += (1.0 - smoothstep(0.0, aaV*0.75, abs(fract(vc+0.5)-0.5)))*land*0.45;',
+'  float polar = smoothstep(0.76, 0.90, ay);',
+'  float vP = ay*(60.0/PI);',
+'  float aaP = clamp(fwidth(vP), 1e-5, 0.40);',
+'  g += (1.0 - smoothstep(0.0, aaP*0.8, abs(fract(vP+0.5)-0.5)))*polar*0.70;',
+'  g += polar*0.09;',
+'  return g;',
+'}',
+'',
+'vec4 orbitEval(vec3 ro, vec3 rd, vec3 u, vec3 v, vec3 n, float R, float satA, float sphHit, float tFront){',
+'  vec4 res = vec4(0.0);',
+'  float den = dot(n, rd);',
+'  if(abs(den) > 1e-5){',
+'    float tt = -dot(n, ro)/den;',
+'    if(tt > 0.0 && tt < 100.0){',
+'      vec3 q = ro + rd*tt;',
+'      float r = length(q);',
+'      if(r > 0.001){',
+'        vec3 er = q/r;',
+'        float fr = clamp(length(er - rd*dot(er,rd)), 0.10, 1.0);',
+'        float imgS = fr/(tt*TANF);',
+'        float d = (r - R)*imgS;',
+'        float ad = abs(d);',
+'        float aa = 1.5*PX;',
+'        float ring = 1.0 - smoothstep(0.0, aa, ad);',
+'        float soft = 1.0 - smoothstep(0.0, aa*3.0, ad);',
+'        float a = atan(dot(q,v), dot(q,u));',
+'        float vT = a/(PI/12.0);',
+'        float aaT = clamp(fwidth(vT), 1e-5, 0.60);',
+'        float tick = 1.0 - smoothstep(0.0, aaT*0.9, abs(fract(vT+0.5)-0.5));',
+'        float band = smoothstep(0.0, 0.004, -d)*(1.0 - smoothstep(0.016, 0.030, -d));',
+'        float dS = mod(satA - a, TAU);',
+'        float dN = min(dS, TAU-dS);',
+'        float trail = exp(-dS*1.8)*soft;',
+'        float head  = exp(-dN*50.0);',
+'        float hglow = exp(-dN*7.0)*0.55;',
+'        float occ = 1.0;',
+'        if(sphHit > 0.5 && tt > tFront){ occ = 0.16; }',
+'        res = vec4(ring*occ, tick*band*occ, trail*occ, (head*1.4+hglow*0.7)*occ);',
+'      }',
+'    }',
+'  }',
+'  return res;',
+'}',
+'',
+'void main(){',
+'  vec2 frag = gl_FragCoord.xy;',
+'  vec2 uv = frag/uRes;',
+'  vec2 p = (uv-0.5)*vec2(uRes.x/uRes.y, 1.0)*2.0;',
+'  float t = uTime;',
+'',
+'  float az = 0.10*sin(t*0.11);',
+'  float el = 0.205+0.018*sin(t*0.073);',
+'  vec3 ro = vec3(sin(az)*cos(el), sin(el), cos(az)*cos(el))*CAMD;',
+'  vec3 fwd = normalize(-ro);',
+'  vec3 rgt = normalize(cross(fwd, vec3(0.0,1.0,0.0)));',
+'  vec3 up = cross(rgt, fwd);',
+'  vec3 rd = normalize(fwd + rgt*(p.x*TANF) + up*(p.y*TANF));',
+'',
+'  float rr = length(p);',
+'  float pa = atan(p.y, p.x);',
+'  float sw = t*1.05;',
+'  float dA = mod(sw-pa, TAU);',
+'  float exc = exp(-dA*2.0);',
+'  float bdist = min(dA, TAU-dA);',
+'  float beamCore = exp(-bdist*150.0);',
+'  float beamGlow = exp(-bdist*13.0)*0.30;',
+'',
+'  float I = 0.0; float hot = 0.0;',
+'  vec3 col = vec3(0.0);',
+'  float sphHit = 0.0; float tFront = 0.0;',
+'',
+'  float b0 = dot(ro, rd);',
+'  float c0 = dot(ro,ro)-1.0;',
+'  float h = b0*b0-c0;',
+'',
+'  if(h > 0.0){',
+'    float sh = sqrt(h);',
+'    float t0 = -b0 - sh;',
+'    vec3 q0 = ro + rd*t0;',
+'    vec3 q1 = ro + rd*(-b0+sh);',
+'    sphHit = 1.0; tFront = t0;',
+'    float facing = clamp(dot(q0, -rd), 0.0, 1.0);',
+'    mat3 Mp = rotY(0.45)*rotZ(0.41);',
+'    mat3 Mi = transpose(Mp);',
+'    mat3 Ms = rotY(-t*0.33);',
+'    vec3 o0 = Ms*(Mi*q0);',
+'    vec3 o1 = Ms*(Mi*q1);',
+'    float dF = surfaceDetail(o0, 1.0);',
+'    float dB = surfaceDetail(o1, 0.0);',
+'    float limb = 0.35 + 0.65*smoothstep(0.0, 0.22, facing);',
+'    I += dF*(0.55+0.70*facing)*limb;',
+'    I += dB*0.15;',
+'    col += vec3(0.005,0.026,0.014)*(0.30+0.70*facing);',
+'    I += pow(1.0-facing, 7.0)*0.30;',
+'  }',
+'',
+'  vec4 oA = orbitEval(ro, rd, rotY(0.26)*rotX(0.35)*vec3(1.0,0.0,0.0), rotY(0.26)*rotX(0.35)*vec3(0.0,0.0,1.0), rotY(0.26)*rotX(0.35)*vec3(0.0,1.0,0.0), 1.18, t*0.62, sphHit, tFront);',
+'  I += oA.x*0.60 + oA.y*0.40 + oA.z*0.55;',
+'  hot += oA.w*0.85;',
+'  vec4 oB = orbitEval(ro, rd, rotY(1.85)*rotX(0.78)*vec3(1.0,0.0,0.0), rotY(1.85)*rotX(0.78)*vec3(0.0,0.0,1.0), rotY(1.85)*rotX(0.78)*vec3(0.0,1.0,0.0), 1.30, -t*0.44+2.1, sphHit, tFront);',
+'  I += oB.x*0.60 + oB.y*0.40 + oB.z*0.55;',
+'  hot += oB.w*0.85;',
+'  vec4 oC = orbitEval(ro, rd, rotY(3.60)*rotX(1.15)*vec3(1.0,0.0,0.0), rotY(3.60)*rotX(1.15)*vec3(0.0,0.0,1.0), rotY(3.60)*rotX(1.15)*vec3(0.0,1.0,0.0), 1.42, t*0.31+4.2, sphHit, tFront);',
+'  I += oC.x*0.60 + oC.y*0.40 + oC.z*0.55;',
+'  hot += oC.w*0.85;',
+'',
+'  float aaR = clamp(fwidth(rr), 1e-5, 0.02);',
+'  float ov = 0.0;',
+'  ov += (1.0-smoothstep(0.0, aaR*1.2, abs(rr-0.30)))*0.30;',
+'  ov += (1.0-smoothstep(0.0, aaR*1.2, abs(rr-0.52)))*0.26;',
+'  ov += (1.0-smoothstep(0.0, aaR*1.2, abs(rr-0.74)))*0.26;',
+'  ov += (1.0-smoothstep(0.0, aaR*1.6, abs(rr-0.880)))*0.42;',
+'  float vA = pa/(PI/36.0);',
+'  float aaA = clamp(fwidth(vA), 1e-5, 0.50);',
+'  float tickA = 1.0 - smoothstep(0.0, aaA*0.9, abs(fract(vA+0.5)-0.5));',
+'  ov += tickA*smoothstep(0.0,0.004,rr-0.880)*(1.0-smoothstep(0.020,0.034,rr-0.880))*0.55;',
+'  float vA2 = pa/(PI/12.0);',
+'  float aaA2 = clamp(fwidth(vA2), 1e-5, 0.50);',
+'  float tickA2 = 1.0 - smoothstep(0.0, aaA2*0.9, abs(fract(vA2+0.5)-0.5));',
+'  ov += tickA2*smoothstep(0.0,0.004,rr-0.880)*(1.0-smoothstep(0.042,0.060,rr-0.880))*0.70;',
+'  I += ov;',
+'',
+'  float lw = 1.4*PX;',
+'  float vx = 1.0 - smoothstep(0.0, lw, abs(p.x));',
+'  float vy = 1.0 - smoothstep(0.0, lw, abs(p.y));',
+'  float vRange = smoothstep(0.045, 0.075, abs(p.y))*(1.0-smoothstep(0.80, 0.86, abs(p.y)));',
+'  float hRange = smoothstep(0.045, 0.075, abs(p.x))*(1.0-smoothstep(1.30, 1.45, abs(p.x)));',
+'  float cross = vx*vRange*0.5 + vy*hRange*0.5;',
+'  float vt = p.y/0.10;',
+'  float aaT2 = clamp(fwidth(vt), 1e-5, 0.50);',
+'  cross += (1.0-smoothstep(0.0, aaT2*0.8, abs(fract(vt+0.5)-0.5)))*(1.0-smoothstep(0.004,0.010,abs(p.x)))*vRange*0.55;',
+'  float ht = p.x/0.10;',
+'  float aaT3 = clamp(fwidth(ht), 1e-5, 0.50);',
+'  cross += (1.0-smoothstep(0.0, aaT3*0.8, abs(fract(ht+0.5)-0.5)))*(1.0-smoothstep(0.004,0.010,abs(p.y)))*hRange*0.55;',
+'  cross += (1.0-smoothstep(0.010, 0.017, rr))*0.80;',
+'  cross += (1.0-smoothstep(0.0, 0.0022, abs(rr-0.036)))*0.45;',
+'  I += cross*0.34;',
+'',
+'  float beamMask = 1.0 - smoothstep(0.90, 0.99, rr)*0.70;',
+'  hot += (beamCore*1.10 + beamGlow)*beamMask;',
+'  I += exc*(1.0-smoothstep(0.55,0.98,rr))*0.22;',
+'',
+'  float Itot = I*(0.30+1.85*exc) + hot*(1.0+0.35*exc);',
+'  vec3 outc = col + phosphor(Itot);',
+'  outc += vec3(0.003,0.010,0.006);',
+'  fragColor = vec4(clamp(outc, 0.0, 1.0), 1.0);',
+'}'
+].join('\n');
+
+var FS_BLUR = [
+'#version 300 es',
+'precision highp float;',
+'uniform sampler2D uTex;',
+'uniform vec2 uRes;',
+'uniform vec2 uDir;',
+'uniform float uThr;',
+'out vec4 fragColor;',
+'vec3 fetch(vec2 uv, float w){',
+'  vec3 c = texture(uTex, uv).rgb;',
+'  float l = max(c.r, max(c.g, c.b));',
+'  float k = max(l - uThr, 0.0);',
+'  return c*(w*k);',
+'}',
+'void main(){',
+'  vec2 uv = gl_FragCoord.xy/uRes;',
+'  vec3 acc = vec3(0.0);',
+'  acc += fetch(uv,                    0.2270270);',
+'  acc += fetch(uv + uDir*1.3846154,   0.3162162);',
+'  acc += fetch(uv - uDir*1.3846154,   0.3162162);',
+'  acc += fetch(uv + uDir*3.2307692,   0.0702703);',
+'  acc += fetch(uv - uDir*3.2307692,   0.0702703);',
+'  acc += fetch(uv + uDir*5.0769231,   0.0162162);',
+'  acc += fetch(uv - uDir*5.0769231,   0.0162162);',
+'  fragColor = vec4(clamp(acc*1.7, 0.0, 1.0), 1.0);',
+'}'
+].join('\n');
+
+var FS_COMP = [
+'#version 300 es',
+'precision highp float;',
+'uniform sampler2D uScene;',
+'uniform sampler2D uTight;',
+'uniform sampler2D uWide;',
+'uniform vec2 uRes;',
+'uniform float uTime;',
+'out vec4 fragColor;',
+'',
+'float hash21(vec2 p){',
+'  p = fract(p*vec2(123.34, 456.21));',
+'  p += dot(p, p+45.32);',
+'  return fract(p.x*p.y);',
+'}',
+'',
+'void main(){',
+'  vec2 frag = gl_FragCoord.xy;',
+'  vec2 uv = frag/uRes;',
+'  vec2 cc = uv*2.0-1.0;',
+'  float r2 = dot(cc,cc);',
+'',
+'  vec2 cv = cc*(1.0 + 0.085*r2 + 0.030*r2*r2);',
+'  cv.x *= 1.0 + 0.010*cv.y*cv.y;',
+'  vec2 suv = cv*0.5+0.5;',
+'',
+'  vec2 bsize = vec2(0.995, 0.985);',
+'  float rad = 0.115;',
+'  vec2 qq = abs(cv) - bsize + rad;',
+'  float sd = length(max(qq,0.0)) + min(max(qq.x,qq.y),0.0) - rad;',
+'  float tube = 1.0 - smoothstep(-0.004, 0.004, sd);',
+'',
+'  float ca = 0.0026*r2;',
+'  vec3 scn;',
+'  scn.r = texture(uScene, suv + cc*ca).r;',
+'  scn.g = texture(uScene, suv).g;',
+'  scn.b = texture(uScene, suv - cc*ca).b;',
+'',
+'  float sy = suv.y*uRes.y;',
+'  float gx = suv.x*uRes.x;',
+'  float sl = 0.5+0.5*cos(sy*2.0943951);',
+'  float scan = 0.855+0.145*sl;',
+'  vec3 grille = 1.0 + 0.055*vec3(sin(gx*2.0943951), sin(gx*2.0943951+2.0943951), sin(gx*2.0943951+4.1887902));',
+'',
+'  vec3 bl = texture(uTight, suv).rgb*0.75 + texture(uWide, suv).rgb*1.05;',
+'',
+'  float vig = 1.0 - 0.40*pow(clamp(r2*0.55,0.0,1.0), 1.35);',
+'  float fl = 0.976 + 0.014*sin(uTime*41.0) + 0.010*sin(uTime*13.7+1.3);',
+'  float grain = 0.975 + 0.05*hash21(floor(frag*0.75)+floor(uTime*24.0));',
+'',
+'  vec3 col = scn*scan*grille*vig*fl*grain;',
+'  col += bl*0.85;',
+'',
+'  vec2 gp = (cv-vec2(-0.33,0.40))*vec2(0.80,1.85);',
+'  float spec = exp(-dot(gp,gp)*2.4);',
+'  float sheen = exp(-pow((cv.x*0.5+cv.y*0.86-0.10)*1.7,2.0));',
+'  float fres = pow(clamp(r2*0.5,0.0,1.0), 2.2);',
+'  vec3 glass = vec3(0.62,0.78,0.76)*spec*0.085',
+'             + vec3(0.34,0.55,0.52)*sheen*0.045',
+'             + vec3(0.10,0.24,0.21)*fres*0.30;',
+'  col += glass*tube;',
+'',
+'  float inner = smoothstep(-0.13, 0.0, sd);',
+'  col *= 1.0 - 0.42*inner;',
+'  float edge = exp(-abs(sd+0.015)*16.0);',
+'  col += vec3(0.05,0.15,0.10)*edge*0.35*tube;',
+'  col *= tube;',
+'',
+'  vec3 bez = mix(vec3(0.035,0.037,0.042), vec3(0.009,0.010,0.013), smoothstep(0.15,1.35,length(cc)));',
+'  float rim = exp(-abs(sd+0.010)*48.0);',
+'  bez += vec3(0.11,0.12,0.13)*rim*0.55;',
+'  bez += vec3(0.020,0.026,0.030)*exp(-abs(sd+0.06)*7.0);',
+'  bez *= 0.92+0.08*hash21(floor(frag*0.5));',
+'  col = mix(bez, col, tube);',
+'',
+'  fragColor = vec4(clamp(col,0.0,1.0), 1.0);',
+'}'
+].join('\n');
+
+/* ------------------------------------------------------------------ */
+/*  programs                                                           */
+/* ------------------------------------------------------------------ */
+var sceneProg = buildProgram(VS_FULL, FS_SCENE);
+var blurProg  = buildProgram(VS_FULL, FS_BLUR);
+var compProg  = buildProgram(VS_FULL, FS_COMP);
+
+var uScene = grabUniforms(sceneProg, ['uRes','uTime']);
+var uBlur  = grabUniforms(blurProg,  ['uTex','uRes','uDir','uThr']);
+var uComp  = grabUniforms(compProg,  ['uScene','uTight','uWide','uRes','uTime']);
+
+/* ------------------------------------------------------------------ */
+/*  geometry                                                           */
+/* ------------------------------------------------------------------ */
+var vao = gl.createVertexArray();
+gl.bindVertexArray(vao);
+var vbo = gl.createBuffer();
+gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 3,-1, -1,3]), gl.STATIC_DRAW);
+gl.enableVertexAttribArray(0);
+gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+gl.bindVertexArray(null);
+
+/* ------------------------------------------------------------------ */
+/*  render targets                                                     */
+/* ------------------------------------------------------------------ */
+function makeTarget(w, h){
+  var tex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  var fb = gl.createFramebuffer();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+  var st = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
+  if(st !== gl.FRAMEBUFFER_COMPLETE){
+    throw new Error('Framebuffer incomplete: ' + st);
+  }
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  return { tex: tex, fb: fb, w: w, h: h };
+}
+
+var sceneT = makeTarget(W, H);
+var b1 = makeTarget(480, 270);
+var b2 = makeTarget(480, 270);
+var b3 = makeTarget(480, 270);
+
+gl.disable(gl.DEPTH_TEST);
+gl.disable(gl.BLEND);
+gl.clearColor(0.0, 0.0, 0.0, 1.0);
+
+/* ------------------------------------------------------------------ */
+/*  passes                                                             */
+/* ------------------------------------------------------------------ */
+function blurPass(srcTex, dst, rx, ry){
+  gl.bindFramebuffer(gl.FRAMEBUFFER, dst.fb);
+  gl.viewport(0, 0, dst.w, dst.h);
+  gl.useProgram(blurProg);
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D, srcTex);
+  gl.uniform1i(uBlur.uTex, 0);
+  gl.uniform2f(uBlur.uRes, dst.w, dst.h);
+  gl.uniform2f(uBlur.uDir, rx/dst.w, ry/dst.h);
+  gl.uniform1f(uBlur.uThr, 0.32);
+  gl.bindVertexArray(vao);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+}
+
+function render(t){
+  if(!(t >= 0.0)){ t = 0.0; }
+
+  /* 1 — scene (deterministic, analytic phosphor persistence) */
+  gl.bindFramebuffer(gl.FRAMEBUFFER, sceneT.fb);
+  gl.viewport(0, 0, W, H);
+  gl.useProgram(sceneProg);
+  gl.uniform2f(uScene.uRes, W, H);
+  gl.uniform1f(uScene.uTime, t);
+  gl.bindVertexArray(vao);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+  /* 2 — bright pass + separable gaussian, tight then wide */
+  blurPass(sceneT.tex, b1, 1.0, 0.0);
+  blurPass(b1.tex,   b2, 0.0, 1.0);
+  blurPass(b2.tex,   b3, 3.0, 0.0);
+  blurPass(b3.tex,   b1, 0.0, 3.0);
+
+  /* 3 — CRT glass composite */
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  gl.viewport(0, 0, W, H);
+  gl.useProgram(compProg);
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D, sceneT.tex);
+  gl.uniform1i(uComp.uScene, 0);
+  gl.activeTexture(gl.TEXTURE1);
+  gl.bindTexture(gl.TEXTURE_2D, b2.tex);
+  gl.uniform1i(uComp.uTight, 1);
+  gl.activeTexture(gl.TEXTURE2);
+  gl.bindTexture(gl.TEXTURE_2D, b1.tex);
+  gl.uniform1i(uComp.uWide, 2);
+  gl.uniform2f(uComp.uRes, W, H);
+  gl.uniform1f(uComp.uTime, t);
+  gl.bindVertexArray(vao);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+}
+
+/* ------------------------------------------------------------------ */
+/*  driver                                                             */
+/* ------------------------------------------------------------------ */
+var hold = false;
+var t0 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+
+window.renderAt = function(seconds){
+  hold = true;
+  var s = Number(seconds);
+  if(!isFinite(s)){ s = 0.0; }
+  render(s);
+  return s;
+};
+window.resume = function(){ hold = false; t0 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now(); };
+
+render(0.0);
+
+function frame(now){
+  if(!hold){
+    var s = (now - t0) / 1000.0;
+    render(s);
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+})();
+</script>
+</body>
+</html>

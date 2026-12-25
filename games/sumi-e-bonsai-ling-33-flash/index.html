@@ -1,0 +1,769 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SUMI-E BONSAI</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body {
+    width: 100%; height: 100%;
+    overflow: hidden;
+    background: #1a1410;
+    font-family: "Georgia", "Times New Roman", serif;
+  }
+  #stage {
+    display: block;
+    width: 100vw; height: 100vh;
+    cursor: grab;
+  }
+  #stage:active { cursor: grabbing; }
+  #hint {
+    position: fixed;
+    bottom: 18px; left: 50%;
+    transform: translateX(-50%);
+    color: rgba(60, 40, 20, 0.75);
+    font-size: 13px;
+    letter-spacing: 0.08em;
+    padding: 6px 16px;
+    background: rgba(255, 248, 230, 0.55);
+    border: 1px solid rgba(80, 50, 20, 0.18);
+    border-radius: 20px;
+    pointer-events: none;
+    transition: opacity 1.2s ease;
+    backdrop-filter: blur(2px);
+    white-space: nowrap;
+    z-index: 10;
+  }
+  #hint.fade { opacity: 0; }
+</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<div id="hint">Drag to orbit &nbsp;·&nbsp; Scroll to zoom &nbsp;·&nbsp; Keys 1 / 2 / 3 lighting</div>
+
+<script>
+"use strict";
+
+/* ============================================================
+   SUMI-E BONSAI — single-file WebGL2 sumi-e diorama
+   Offscreen WebGL2 canvas + 2D HUD composited onto #stage
+   ============================================================ */
+
+const stage = document.getElementById('stage');
+const ctx = stage.getContext('2d');
+
+const glCanvas = document.createElement('canvas');
+const gl = glCanvas.getContext('webgl2', {
+  antialias: true, alpha: false, preserveDrawingBuffer: true
+});
+if (!gl) {
+  document.body.innerHTML = '<div style="color:#fff;padding:40px;font-family:serif;">WebGL2 is required.</div>';
+  throw new Error('WebGL2 unavailable');
+}
+
+/* ---------------- Shader sources ---------------- */
+
+// Fullscreen post-processing / raymarch quad: NDC coords, no MVP transform.
+const VS_SRC = `#version 300 es
+precision highp float;
+
+layout(location=0) in vec3 aPos;
+layout(location=1) in vec3 aNrm;
+
+out vec3 vWorldPos;
+out vec3 vWorldNrm;
+
+void main() {
+  vWorldPos = aPos;
+  vWorldNrm = aNrm;
+  gl_Position = vec4(aPos.xy, 0.0, 1.0);
+}
+`;
+
+const FS_SRC = `#version 300 es
+precision highp float;
+
+in vec3 vWorldPos;
+in vec3 vWorldNrm;
+
+uniform vec3 uCamPos;
+uniform float uTime;
+uniform float uStyleBlend;
+uniform vec2 uRes;
+
+out vec4 fragColor;
+
+/* ---- Palette (bold sumi-e ink) ---- */
+vec3 getPaperColor(float s) {
+  if (s < 0.5) return vec3(0.96, 0.93, 0.84);   // Classic Cream Washi
+  if (s < 1.5) return vec3(0.55, 0.62, 0.78);   // Indigo Moonlit Wash
+  return vec3(0.86, 0.76, 0.58);                // Warm Antique Sepia
+}
+vec3 getInkColor(float s) {
+  if (s < 0.5) return vec3(0.03, 0.025, 0.02);  // Bold crisp black ink
+  if (s < 1.5) return vec3(0.04, 0.06, 0.18);   // Deep indigo ink
+  return vec3(0.14, 0.08, 0.04);                // Dark sepia ink
+}
+vec3 getMidTone(float s) {
+  if (s < 0.5) return vec3(0.22, 0.16, 0.10);
+  if (s < 1.5) return vec3(0.12, 0.16, 0.38);
+  return vec3(0.35, 0.22, 0.10);
+}
+vec3 getBlossomColor(float s) {
+  if (s < 0.5) return vec3(0.92, 0.10, 0.08);   // Vivid vermilion-red
+  if (s < 1.5) return vec3(0.95, 0.80, 0.95);   // Pale moonlit pink
+  return vec3(0.85, 0.28, 0.08);                // Warm crimson
+}
+vec3 getMossColor(float s) {
+  if (s < 0.5) return vec3(0.10, 0.16, 0.06);   // Rich dark charcoal foliage
+  if (s < 1.5) return vec3(0.08, 0.14, 0.22);
+  return vec3(0.22, 0.16, 0.06);
+}
+vec3 getDishColor(float s) {
+  if (s < 0.5) return vec3(0.06, 0.05, 0.05);   // Rich dark ceramic
+  if (s < 1.5) return vec3(0.06, 0.08, 0.18);
+  return vec3(0.14, 0.08, 0.04);
+}
+
+/* ---- Hash / noise ---- */
+float hash21(vec2 p) {
+  p = fract(p * vec2(123.34, 456.21));
+  p += dot(p, p + 45.32);
+  return fract(p.x * p.y);
+}
+float noise2(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  float a = hash21(i);
+  float b = hash21(i + vec2(1.0, 0.0));
+  float c = hash21(i + vec2(0.0, 1.0));
+  float d = hash21(i + vec2(1.0, 1.0));
+  return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+float fbm2(vec2 p) {
+  float v = 0.0;
+  float amp = 0.5;
+  for (int i = 0; i < 4; i++) {
+    v += amp * noise2(p);
+    p *= 2.03;
+    amp *= 0.5;
+  }
+  return v;
+}
+
+float washiFiber(vec2 uv) {
+  float f1 = noise2(vec2(uv.x * 220.0, uv.y * 8.0)) * 0.5;
+  float f2 = noise2(vec2(uv.x * 10.0, uv.y * 260.0)) * 0.3;
+  float f3 = hash21(uv * 900.0) * 0.2;
+  return f1 + f2 + f3;
+}
+
+vec3 aces(vec3 x) {
+  float a = 2.51; float b = 0.03;
+  float c = 2.43; float d = 0.59;
+  float e = 0.14;
+  return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
+}
+
+/* ---- SDF helpers ---- */
+float sdSegment(vec3 p, vec3 a, vec3 b, float r) {
+  vec3 pa = p - a;
+  vec3 ba = b - a;
+  float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0);
+  return length(pa - ba * h) - r;
+}
+float sdEllipsoid(vec3 p, vec3 r) {
+  float k0 = length(p / r);
+  float k1 = length(p / (r * r));
+  return k0 * (k0 - 1.0) / max(k1, 0.0001);
+}
+float sdSphere(vec3 p, vec3 c, float r) {
+  return length(p - c) - r;
+}
+
+/* ---- Scene map ---- */
+float mapScene(vec3 p) {
+  float d = 1e6;
+
+  // Dish: wide shallow ceramic tray
+  vec3 dp = p - vec3(0.0, 0.125, 0.0);
+  float dishR = 2.2;
+  float dDish = length(vec2(length(dp.xz) - dishR, dp.y)) - 0.08;
+  d = min(d, dDish);
+
+  // Mossy rock
+  d = min(d, sdEllipsoid(p - vec3(0.0, 0.35, 0.0), vec3(0.9, 0.35, 0.7)));
+
+  // Trunk S-curve
+  d = min(d, sdSegment(p, vec3(0.0, 0.3, 0.0), vec3(-0.15, 0.9, 0.1), 0.22));
+  d = min(d, sdSegment(p, vec3(-0.15, 0.9, 0.1), vec3(0.2, 1.5, -0.05), 0.18));
+  d = min(d, sdSegment(p, vec3(0.2, 1.5, -0.05), vec3(-0.05, 2.1, 0.08), 0.14));
+  d = min(d, sdSegment(p, vec3(-0.05, 2.1, 0.08), vec3(0.1, 2.35, 0.0), 0.10));
+
+  // Roots
+  d = min(d, sdSegment(p, vec3(0.0, 0.3, 0.0), vec3(-0.5, 0.22, 0.3), 0.10));
+  d = min(d, sdSegment(p, vec3(0.0, 0.3, 0.0), vec3(0.45, 0.25, 0.35), 0.09));
+  d = min(d, sdSegment(p, vec3(0.0, 0.3, 0.0), vec3(0.3, 0.2, -0.4), 0.08));
+  d = min(d, sdSegment(p, vec3(0.0, 0.3, 0.0), vec3(-0.4, 0.22, -0.3), 0.085));
+
+  // Branches
+  d = min(d, sdSegment(p, vec3(-0.1, 0.85, 0.08), vec3(-1.1, 0.95, 0.3), 0.07));
+  d = min(d, sdSegment(p, vec3(-1.1, 0.95, 0.3), vec3(-1.5, 1.0, 0.45), 0.045));
+  d = min(d, sdSegment(p, vec3(0.15, 1.4, -0.02), vec3(1.0, 1.5, -0.2), 0.065));
+  d = min(d, sdSegment(p, vec3(1.0, 1.5, -0.2), vec3(1.4, 1.55, -0.3), 0.04));
+  d = min(d, sdSegment(p, vec3(-0.02, 1.9, 0.05), vec3(-0.8, 2.0, 0.2), 0.055));
+  d = min(d, sdSegment(p, vec3(-0.8, 2.0, 0.2), vec3(-1.1, 2.05, 0.3), 0.035));
+  d = min(d, sdSegment(p, vec3(-0.08, 0.7, 0.05), vec3(0.7, 0.75, 0.4), 0.06));
+  d = min(d, sdSegment(p, vec3(0.7, 0.75, 0.4), vec3(1.0, 0.8, 0.5), 0.035));
+  d = min(d, sdSegment(p, vec3(0.1, 1.2, 0.0), vec3(0.3, 1.3, -0.7), 0.05));
+  d = min(d, sdSegment(p, vec3(0.3, 1.3, -0.7), vec3(0.35, 1.35, -1.0), 0.03));
+
+  // Foliage pads
+  d = min(d, sdEllipsoid(p - vec3(-1.5, 1.05, 0.5), vec3(0.55, 0.18, 0.45)));
+  d = min(d, sdEllipsoid(p - vec3(1.45, 1.6, -0.3), vec3(0.5, 0.16, 0.4)));
+  d = min(d, sdEllipsoid(p - vec3(-1.1, 2.1, 0.3), vec3(0.45, 0.15, 0.38)));
+  d = min(d, sdEllipsoid(p - vec3(1.05, 0.85, 0.55), vec3(0.4, 0.14, 0.35)));
+  d = min(d, sdEllipsoid(p - vec3(0.35, 1.4, -1.05), vec3(0.42, 0.15, 0.36)));
+  d = min(d, sdEllipsoid(p - vec3(0.1, 2.4, 0.0), vec3(0.5, 0.2, 0.45)));
+  d = min(d, sdEllipsoid(p - vec3(-0.6, 1.7, 0.1), vec3(0.35, 0.12, 0.3)));
+
+  // Blossoms — vivid vermilion-red clusters on foliage
+  float br = 0.065;
+  d = min(d, sdSphere(p, vec3(-1.6, 1.12, 0.55), br));
+  d = min(d, sdSphere(p, vec3(-1.35, 1.15, 0.4), br));
+  d = min(d, sdSphere(p, vec3(-1.55, 1.08, 0.35), br));
+  d = min(d, sdSphere(p, vec3(-1.7, 1.05, 0.45), br));
+  d = min(d, sdSphere(p, vec3(-1.4, 1.0, 0.55), br));
+  d = min(d, sdSphere(p, vec3(1.5, 1.68, -0.25), br));
+  d = min(d, sdSphere(p, vec3(1.3, 1.65, -0.4), br));
+  d = min(d, sdSphere(p, vec3(1.55, 1.72, -0.35), br));
+  d = min(d, sdSphere(p, vec3(-1.15, 2.18, 0.35), br));
+  d = min(d, sdSphere(p, vec3(-0.95, 2.15, 0.2), br));
+  d = min(d, sdSphere(p, vec3(-1.25, 2.2, 0.25), br));
+  d = min(d, sdSphere(p, vec3(0.15, 2.5, 0.05), br));
+  d = min(d, sdSphere(p, vec3(-0.05, 2.45, -0.1), br));
+  d = min(d, sdSphere(p, vec3(0.25, 2.48, 0.15), br));
+  d = min(d, sdSphere(p, vec3(0.05, 2.55, -0.05), br));
+  d = min(d, sdSphere(p, vec3(0.35, 2.42, 0.0), br));
+
+  return d;
+}
+
+vec3 calcNormal(vec3 p) {
+  vec2 e = vec2(0.001, 0.0);
+  return normalize(vec3(
+    mapScene(p + e.xyy) - mapScene(p - e.xyy),
+    mapScene(p + e.yxy) - mapScene(p - e.yxy),
+    mapScene(p + e.yyx) - mapScene(p - e.yyx)
+  ));
+}
+
+/* ---- Soft shadow ---- */
+float softShadow(vec3 ro, vec3 rd, float k) {
+  float res = 1.0;
+  float t = 0.02;
+  for (int i = 0; i < 24; i++) {
+    float d = mapScene(ro + rd * t);
+    res = min(res, k * d / t);
+    t += clamp(d, 0.02, 0.2);
+    if (res < 0.001 || t > 6.0) break;
+  }
+  return clamp(res, 0.0, 1.0);
+}
+
+/* ---- Ambient occlusion ---- */
+float calcAO(vec3 p, vec3 n) {
+  float occ = 0.0;
+  float sca = 1.0;
+  for (int i = 0; i < 5; i++) {
+    float h = 0.02 + 0.12 * float(i) / 4.0;
+    float d = mapScene(p + n * h);
+    occ += (h - d) * sca;
+    sca *= 0.75;
+  }
+  return clamp(1.0 - 2.0 * occ, 0.0, 1.0);
+}
+
+/* ---- Material ID ---- */
+// 1 = dish, 2 = trunk/branches/roots, 3 = foliage, 4 = moss/rock, 5 = blossom
+float mapMaterial(vec3 p) {
+  float br = 0.07;
+  if (length(p - vec3(-1.6, 1.12, 0.55)) < br) return 5.0;
+  if (length(p - vec3(-1.35, 1.15, 0.4)) < br) return 5.0;
+  if (length(p - vec3(-1.55, 1.08, 0.35)) < br) return 5.0;
+  if (length(p - vec3(-1.7, 1.05, 0.45)) < br) return 5.0;
+  if (length(p - vec3(-1.4, 1.0, 0.55)) < br) return 5.0;
+  if (length(p - vec3(1.5, 1.68, -0.25)) < br) return 5.0;
+  if (length(p - vec3(1.3, 1.65, -0.4)) < br) return 5.0;
+  if (length(p - vec3(1.55, 1.72, -0.35)) < br) return 5.0;
+  if (length(p - vec3(-1.15, 2.18, 0.35)) < br) return 5.0;
+  if (length(p - vec3(-0.95, 2.15, 0.2)) < br) return 5.0;
+  if (length(p - vec3(-1.25, 2.2, 0.25)) < br) return 5.0;
+  if (length(p - vec3(0.15, 2.5, 0.05)) < br) return 5.0;
+  if (length(p - vec3(-0.05, 2.45, -0.1)) < br) return 5.0;
+  if (length(p - vec3(0.25, 2.48, 0.15)) < br) return 5.0;
+  if (length(p - vec3(0.05, 2.55, -0.05)) < br) return 5.0;
+  if (length(p - vec3(0.35, 2.42, 0.0)) < br) return 5.0;
+
+  if (sdEllipsoid(p - vec3(-1.5, 1.05, 0.5), vec3(0.55, 0.18, 0.45)) < 0.01) return 3.0;
+  if (sdEllipsoid(p - vec3(1.45, 1.6, -0.3), vec3(0.5, 0.16, 0.4)) < 0.01) return 3.0;
+  if (sdEllipsoid(p - vec3(-1.1, 2.1, 0.3), vec3(0.45, 0.15, 0.38)) < 0.01) return 3.0;
+  if (sdEllipsoid(p - vec3(1.05, 0.85, 0.55), vec3(0.4, 0.14, 0.35)) < 0.01) return 3.0;
+  if (sdEllipsoid(p - vec3(0.35, 1.4, -1.05), vec3(0.42, 0.15, 0.36)) < 0.01) return 3.0;
+  if (sdEllipsoid(p - vec3(0.1, 2.4, 0.0), vec3(0.5, 0.2, 0.45)) < 0.01) return 3.0;
+  if (sdEllipsoid(p - vec3(-0.6, 1.7, 0.1), vec3(0.35, 0.12, 0.3)) < 0.01) return 3.0;
+
+  if (sdEllipsoid(p - vec3(0.0, 0.35, 0.0), vec3(0.9, 0.35, 0.7)) < 0.01) return 4.0;
+
+  vec3 dp = p - vec3(0.0, 0.125, 0.0);
+  float dDish = length(vec2(length(dp.xz) - 2.2, dp.y)) - 0.08;
+  if (dDish < 0.01) return 1.0;
+
+  return 2.0;
+}
+
+void main() {
+  vec2 uv = gl_FragCoord.xy / uRes;
+  vec2 p = uv * 2.0 - 1.0;
+  p.x *= uRes.x / uRes.y;
+
+  float s = uStyleBlend;
+  vec3 paper = mix(
+    mix(getPaperColor(0.0), getPaperColor(1.0), clamp(s, 0.0, 1.0)),
+    getPaperColor(2.0), clamp(s - 1.0, 0.0, 1.0)
+  );
+  vec3 ink   = mix(
+    mix(getInkColor(0.0), getInkColor(1.0), clamp(s, 0.0, 1.0)),
+    getInkColor(2.0), clamp(s - 1.0, 0.0, 1.0)
+  );
+  vec3 mid   = mix(
+    mix(getMidTone(0.0), getMidTone(1.0), clamp(s, 0.0, 1.0)),
+    getMidTone(2.0), clamp(s - 1.0, 0.0, 1.0)
+  );
+  vec3 blossomCol = mix(
+    mix(getBlossomColor(0.0), getBlossomColor(1.0), clamp(s, 0.0, 1.0)),
+    getBlossomColor(2.0), clamp(s - 1.0, 0.0, 1.0)
+  );
+  vec3 moss  = mix(
+    mix(getMossColor(0.0), getMossColor(1.0), clamp(s, 0.0, 1.0)),
+    getMossColor(2.0), clamp(s - 1.0, 0.0, 1.0)
+  );
+  vec3 dish  = mix(
+    mix(getDishColor(0.0), getDishColor(1.0), clamp(s, 0.0, 1.0)),
+    getDishColor(2.0), clamp(s - 1.0, 0.0, 1.0)
+  );
+
+  // Camera ray — tight framing on bonsai + dish
+  vec3 ro = uCamPos;
+  vec3 target = vec3(0.0, 1.25, 0.0);
+  vec3 fw = normalize(target - ro);
+  vec3 rt = normalize(cross(fw, vec3(0.0, 1.0, 0.0)));
+  vec3 up = cross(rt, fw);
+  float fov = 1.0;
+  vec3 rd = normalize(fw * 1.8 + rt * p.x * fov + up * p.y * fov);
+
+  // Background: warm cream washi paper across entire viewport
+  float fiber = washiFiber(uv * 3.0);
+  vec3 col = paper * (0.94 + fiber * 0.10);
+
+  // Gentle vignette
+  float vig = 1.0 - dot(p * 0.42, p * 0.42);
+  col *= mix(0.96, 1.0, smoothstep(0.0, 1.0, vig));
+
+  // Hanko seal (upper-left)
+  vec2 sealUV = uv - vec2(0.12, 0.88);
+  sealUV.x *= uRes.x / uRes.y;
+  float sealDist = length(sealUV);
+  float sealMask = smoothstep(0.045, 0.04, sealDist);
+  float sealBorder = smoothstep(0.042, 0.038, sealDist) - smoothstep(0.036, 0.032, sealDist);
+  vec2 sc = sealUV / 0.035;
+  float char1 = step(abs(sc.x), 0.6) * step(abs(sc.y), 0.6);
+  float char2 = step(abs(sc.x + 0.3), 0.25) * step(abs(sc.y - 0.2), 0.25);
+  float char3 = step(abs(sc.x - 0.3), 0.25) * step(abs(sc.y + 0.2), 0.25);
+  float sealChar = max(char1 * 0.3, max(char2, char3));
+  col = mix(col, blossomCol * 0.85, sealMask * (0.35 + sealChar * 0.65));
+  col = mix(col, paper, sealBorder * 0.4);
+
+  // Raymarch
+  float t = 0.0;
+  float maxT = 16.0;
+  float eps = 0.0012;
+  bool hit = false;
+  vec3 hitPos;
+  float hitMat = 0.0;
+
+  for (int i = 0; i < 96; i++) {
+    vec3 pos = ro + rd * t;
+    float d = mapScene(pos);
+    if (d < eps) {
+      hit = true;
+      hitPos = pos;
+      hitMat = mapMaterial(pos);
+      break;
+    }
+    t += d * 0.85;
+    if (t > maxT) break;
+  }
+
+  if (hit) {
+    vec3 n = calcNormal(hitPos);
+    vec3 lightDir = normalize(vec3(-0.4, 0.8, 0.5));
+    vec3 lightDir2 = normalize(vec3(0.5, 0.3, -0.6));
+
+    float diff = max(dot(n, lightDir), 0.0);
+    float diff2 = max(dot(n, lightDir2), 0.0);
+    float ao = calcAO(hitPos, n);
+    float sh = softShadow(hitPos + n * 0.01, lightDir, 12.0);
+
+    vec3 vDir = normalize(ro - hitPos);
+    float edge = 1.0 - max(dot(n, vDir), 0.0);
+    float outline = smoothstep(0.45, 0.75, edge);
+
+    vec3 baseCol;
+    if (hitMat < 1.5) baseCol = dish;
+    else if (hitMat < 2.5) baseCol = ink;
+    else if (hitMat < 3.5) baseCol = moss;
+    else if (hitMat < 4.5) baseCol = moss * 0.7;
+    else baseCol = blossomCol;
+
+    float shade = diff * sh * ao;
+    float shade2 = diff2 * ao * 0.3;
+
+    float tone = shade + shade2;
+    tone = floor(tone * 5.0) / 5.0;
+    tone = mix(tone, shade + shade2, 0.4);
+
+    vec3 objCol = baseCol * (0.25 + tone * 0.85);
+
+    // Cross-hatching for dark tones
+    float hatch = 0.0;
+    if (tone < 0.4) {
+      vec2 huv = hitPos.xz * 40.0 + hitPos.yy * 30.0;
+      float d1 = sin((huv.x + huv.y) * 3.0);
+      float d2 = sin((huv.x - huv.y) * 3.0);
+      hatch = step(0.3, d1) * 0.18 * step(tone, 0.3);
+      hatch += step(0.3, d2) * 0.12 * step(tone, 0.2);
+    }
+    objCol *= (1.0 - hatch);
+
+    // Bold crisp black ink outlines
+    objCol = mix(objCol, ink * 0.2, outline * 0.9);
+
+    // Ink bleed at edges
+    float bleed = fbm2(hitPos.xz * 8.0 + hitPos.yy * 5.0);
+    objCol = mix(objCol, ink, outline * bleed * 0.35);
+
+    // Blossom glow
+    if (hitMat > 4.5) {
+      float glow = 0.5 + 0.3 * sin(uTime * 2.0 + hitPos.x * 10.0);
+      objCol += blossomCol * glow * 0.6;
+    }
+
+    float fog = 1.0 - exp(-t * 0.04);
+    objCol = mix(objCol, paper, fog * 0.5);
+
+    col = objCol;
+  }
+
+  // Drifting petals — dozens of larger clearly visible falling crimson petals
+  float petalLayer = 0.0;
+  for (int i = 0; i < 18; i++) {
+    float fi = float(i);
+    float speed = 0.03 + fi * 0.008;
+    float phase = fi * 1.37;
+    float px = 0.5 + 0.4 * sin(uTime * speed * 2.0 + phase) + 0.08 * sin(uTime * 0.9 + fi * 2.1);
+    float py = fract(uv.y + uTime * speed + phase * 0.3);
+    py = 1.0 - py;
+    vec2 petalPos = vec2(px, py);
+    vec2 d = uv - petalPos;
+    d.x *= uRes.x / uRes.y;
+    float pd = length(d);
+    float petalSize = 0.012 + 0.006 * sin(fi * 2.3);
+    float petal = smoothstep(petalSize, petalSize * 0.4, pd);
+    float ang = atan(d.y, d.x);
+    float shape = 0.6 + 0.4 * cos(ang * 2.0 + uTime * 0.6 + fi);
+    petal *= shape;
+    petalLayer += petal * (0.6 + 0.3 * sin(fi * 3.1));
+  }
+  col = mix(col, blossomCol * 0.95, clamp(petalLayer, 0.0, 0.8));
+
+  // Final paper texture overlay
+  float finalFiber = washiFiber(uv * 5.0);
+  col *= (0.95 + finalFiber * 0.08);
+
+  // ACES tone map + gamma
+  col = aces(col * 1.1);
+  col = pow(col, vec3(1.0 / 2.2));
+
+  fragColor = vec4(col, 1.0);
+}
+`;
+
+/* ---------------- Shader compilation ---------------- */
+
+function compileShader(src, type) {
+  const sh = gl.createShader(type);
+  gl.shaderSource(sh, src);
+  gl.compileShader(sh);
+  if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+    const log = gl.getShaderInfoLog(sh);
+    gl.deleteShader(sh);
+    throw new Error('Shader compile error: ' + log);
+  }
+  return sh;
+}
+
+function createProgram(vs, fs) {
+  const p = gl.createProgram();
+  gl.attachShader(p, vs);
+  gl.attachShader(p, fs);
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+    const log = gl.getProgramInfoLog(p);
+    gl.deleteProgram(p);
+    throw new Error('Program link error: ' + log);
+  }
+  return p;
+}
+
+const vs = compileShader(VS_SRC, gl.VERTEX_SHADER);
+const fs = compileShader(FS_SRC, gl.FRAGMENT_SHADER);
+const program = createProgram(vs, fs);
+gl.useProgram(program);
+
+/* ---------------- Fullscreen quad (NDC -1..1, no MVP) ---------------- */
+
+const quadVerts = new Float32Array([
+  -1, -1, 0,  0,0,1,
+   1, -1, 0,  0,0,1,
+  -1,  1, 0,  0,0,1,
+   1,  1, 0,  0,0,1,
+]);
+const quadVBO = gl.createBuffer();
+gl.bindBuffer(gl.ARRAY_BUFFER, quadVBO);
+gl.bufferData(gl.ARRAY_BUFFER, quadVerts, gl.STATIC_DRAW);
+
+const quadVAO = gl.createVertexArray();
+gl.bindVertexArray(quadVAO);
+gl.enableVertexAttribArray(0);
+gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 24, 0);
+gl.enableVertexAttribArray(1);
+gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 24, 12);
+
+/* ---------------- Uniform locations ---------------- */
+
+const uCamPos = gl.getUniformLocation(program, 'uCamPos');
+const uTime = gl.getUniformLocation(program, 'uTime');
+const uStyleBlend = gl.getUniformLocation(program, 'uStyleBlend');
+const uRes = gl.getUniformLocation(program, 'uRes');
+
+/* ---------------- Resize ---------------- */
+
+function resize() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const w = Math.floor(window.innerWidth * dpr);
+  const h = Math.floor(window.innerHeight * dpr);
+  if (stage.width !== w || stage.height !== h) {
+    stage.width = w;
+    stage.height = h;
+  }
+  if (glCanvas.width !== w || glCanvas.height !== h) {
+    glCanvas.width = w;
+    glCanvas.height = h;
+    gl.viewport(0, 0, w, h);
+  }
+}
+window.addEventListener('resize', resize);
+resize();
+
+/* ---------------- Camera / interaction state ---------------- */
+
+let camAngle = 0.5;
+let camElevation = 0.28;
+let camDistance = 3.6;          // 2.4x closer — bonsai fills ~65-70% of frame
+let targetCamAngle = camAngle;
+let targetCamElevation = camElevation;
+let targetCamDistance = camDistance;
+
+let autoOrbit = true;
+let userInteracting = false;
+let lastInteractionTime = 0;
+
+let dragging = false;
+let lastMouseX = 0;
+let lastMouseY = 0;
+
+stage.addEventListener('mousedown', (e) => {
+  dragging = true;
+  userInteracting = true;
+  lastMouseX = e.clientX;
+  lastMouseY = e.clientY;
+  autoOrbit = false;
+  lastInteractionTime = performance.now();
+});
+window.addEventListener('mouseup', () => {
+  dragging = false;
+  lastInteractionTime = performance.now();
+});
+window.addEventListener('mousemove', (e) => {
+  if (!dragging) return;
+  const dx = e.clientX - lastMouseX;
+  const dy = e.clientY - lastMouseY;
+  lastMouseX = e.clientX;
+  lastMouseY = e.clientY;
+  targetCamAngle -= dx * 0.008;
+  targetCamElevation += dy * 0.005;
+  targetCamElevation = Math.max(-0.2, Math.min(1.2, targetCamElevation));
+  lastInteractionTime = performance.now();
+});
+stage.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  userInteracting = true;
+  targetCamDistance += e.deltaY * 0.005;
+  targetCamDistance = Math.max(2.5, Math.min(8.0, targetCamDistance));
+  autoOrbit = false;
+  lastInteractionTime = performance.now();
+}, { passive: false });
+
+stage.addEventListener('touchstart', (e) => {
+  if (e.touches.length === 1) {
+    dragging = true;
+    userInteracting = true;
+    lastMouseX = e.touches[0].clientX;
+    lastMouseY = e.touches[0].clientY;
+    autoOrbit = false;
+    lastInteractionTime = performance.now();
+  }
+}, { passive: true });
+stage.addEventListener('touchmove', (e) => {
+  if (!dragging || e.touches.length !== 1) return;
+  e.preventDefault();
+  const dx = e.touches[0].clientX - lastMouseX;
+  const dy = e.touches[0].clientY - lastMouseY;
+  lastMouseX = e.touches[0].clientX;
+  lastMouseY = e.touches[0].clientY;
+  targetCamAngle -= dx * 0.008;
+  targetCamElevation += dy * 0.005;
+  targetCamElevation = Math.max(-0.2, Math.min(1.2, targetCamElevation));
+  lastInteractionTime = performance.now();
+}, { passive: false });
+stage.addEventListener('touchend', () => {
+  dragging = false;
+  lastInteractionTime = performance.now();
+});
+
+let styleTarget = 0;
+let styleBlend = 0;
+window.addEventListener('keydown', (e) => {
+  if (e.key === '1') { styleTarget = 0; userInteracting = true; lastInteractionTime = performance.now(); }
+  if (e.key === '2') { styleTarget = 1; userInteracting = true; lastInteractionTime = performance.now(); }
+  if (e.key === '3') { styleTarget = 2; userInteracting = true; lastInteractionTime = performance.now(); }
+});
+
+/* ---------------- Hint fade ---------------- */
+
+const hint = document.getElementById('hint');
+setTimeout(() => { hint.classList.add('fade'); }, 4000);
+
+/* ---------------- Deterministic render ---------------- */
+
+let forcedTime = null;
+
+window.renderAt = function(seconds) {
+  forcedTime = seconds;
+  hint.classList.add('fade');
+  renderFrame(seconds);
+};
+
+function renderFrame(timeSec) {
+  resize();
+
+  // Continuous camera orbit — unmistakable 3D parallax from frame 0
+  // yaw = 0.5 + seconds * 0.28
+  targetCamAngle = 0.5 + timeSec * 0.28;
+
+  // Smooth camera
+  camAngle += (targetCamAngle - camAngle) * 0.08;
+  camElevation += (targetCamElevation - camElevation) * 0.08;
+  camDistance += (targetCamDistance - camDistance) * 0.08;
+
+  // Style blend — smoothly transition scroll palettes across 0..30s
+  // 0-10s: Classic Cream Washi + Black Ink + Red Blossoms
+  // 10-20s: Indigo Moonlit Wash
+  // 20-30s: Warm Antique Sepia Scroll
+  if (timeSec < 10.0) {
+    styleTarget = 0.0;
+  } else if (timeSec < 20.0) {
+    styleTarget = 1.0;
+  } else {
+    styleTarget = 2.0;
+  }
+  styleBlend += (styleTarget - styleBlend) * 0.04;
+
+  // Camera position — target centered on bonsai mid-height for clean framing
+  const cy = Math.cos(camElevation);
+  const eye = [
+    camDistance * cy * Math.sin(camAngle),
+    camDistance * Math.sin(camElevation) + 1.25,
+    camDistance * cy * Math.cos(camAngle)
+  ];
+
+  gl.useProgram(program);
+  gl.bindVertexArray(quadVAO);
+
+  // Fullscreen quad: disable depth test, full viewport
+  gl.disable(gl.DEPTH_TEST);
+  gl.viewport(0, 0, glCanvas.width, glCanvas.height);
+
+  gl.uniform3fv(uCamPos, eye);
+  gl.uniform1f(uTime, timeSec);
+  gl.uniform1f(uStyleBlend, styleBlend);
+  gl.uniform2f(uRes, glCanvas.width, glCanvas.height);
+
+  gl.clearColor(0.96, 0.93, 0.84, 1.0);
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+  gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+
+  // Composite WebGL canvas onto 2D stage canvas, then draw HUD
+  ctx.clearRect(0, 0, stage.width, stage.height);
+  ctx.drawImage(glCanvas, 0, 0);
+
+  // Upright HUD text
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  ctx.save();
+  ctx.scale(dpr, dpr);
+  ctx.font = '13px Georgia, "Times New Roman", serif';
+  ctx.fillStyle = 'rgba(60, 40, 20, 0.7)';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'top';
+  ctx.fillText('SUMI-E BONSAI', 20, 18);
+  ctx.font = '11px Georgia, serif';
+  ctx.fillStyle = 'rgba(60, 40, 20, 0.5)';
+  const styleNames = ['Classic Sumi', 'Indigo Moonlit', 'Sepia Antique'];
+  ctx.fillText(styleNames[Math.round(styleBlend) % 3] || 'Classic Sumi', 20, 36);
+  ctx.restore();
+}
+
+/* ---------------- Main loop ---------------- */
+
+let startTime = performance.now();
+
+function loop() {
+  const now = performance.now();
+  const elapsed = (now - startTime) / 1000.0;
+  if (forcedTime === null) {
+    renderFrame(elapsed);
+  }
+  requestAnimationFrame(loop);
+}
+
+// Initial render
+renderFrame(0.0);
+requestAnimationFrame(loop);
+
+</script>
+</body>
+</html>

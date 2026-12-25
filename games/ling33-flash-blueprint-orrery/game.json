@@ -1,0 +1,19 @@
+{
+  "slug": "ling33-flash-blueprint-orrery",
+  "title": "Blueprint Clockwork Orrery (GLSL)",
+  "category": "visuals",
+  "model": "Ling-3.3-Flash",
+  "version": "December 2026",
+  "summary": "Living cyanotype engineering blueprint of a 3D meshing clockwork planetary orrery with brass accents, compass rose, live radial callouts, and dimension lines.",
+  "description": "Single-file offline WebGL2/GLSL technical blueprint shader by Ling-3.3-Flash (`Ling-3.3-flash-1225`) with zero external dependencies. Renders an animated 3D planetary gear train, gimbaled sun, and orbiting planets with crisp white drafting lines, leader callouts, scale bar, and cyanotype plate border.",
+  "accent": "#6ec8ff",
+  "tags": [
+    "GLSL",
+    "WebGL2",
+    "Blueprint",
+    "NPR",
+    "Single-File"
+  ],
+  "cover": "cover.png",
+  "checkpoint": "Ling-3.3-flash-1225"
+}

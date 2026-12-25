@@ -1,0 +1,1136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title></title>
+<style>
+html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#070d1f;}
+#stage{width:100vw;height:100vh;display:block;object-fit:cover;image-rendering:pixelated;}
+</style>
+</head>
+<body>
+<canvas id="stage" width="1920" height="1080"></canvas>
+<script>
+"use strict";
+/* =========================================================================
+   THE LAST STAND AT THE BRIDGE  —  HD-2D pixel-isometric living miniature
+   640x360 internal buffer  ->  exact 3x nearest-neighbour blit to 1920x1080
+   Fully deterministic 24 second loop.  No UI.  No external anything.
+   ========================================================================= */
+
+/* ----------------------------- PALETTE --------------------------------- */
+const C = {
+  /* family 1 — forest greens */
+  pineDeep:'#0c2420', pine:'#1b4531', pineLit:'#2e6b44', sage:'#8db573',
+  grass:'#4d7a43', moss:'#628f4c', goblin:'#7cba52', goblinDk:'#3d6a30', goblinLt:'#bde07c',
+  /* family 2 — water & cool atmosphere */
+  waterDeep:'#0d2b40', water:'#1f6479', waterLit:'#4aa9b8', foam:'#e4f7f5',
+  indigo:'#242e50', slate:'#4c5678', teal:'#123d4d',
+  /* family 3 — warm stone, wood, steel, royal blue */
+  stone:'#b9a785', stoneLit:'#e7d7b1', stoneDk:'#6b6478', wood:'#6e4b30', woodDk:'#3e2a1c',
+  steel:'#c9d3dd', steelLit:'#f5f9fd', steelDk:'#7d8fa5', royal:'#2f4fc0', royalLit:'#5c80f2',
+  royalDk:'#1b2a6e', dirt:'#7c6444', mud:'#5b4834', skin:'#c9a07a',
+  /* accent — glowing warm */
+  gold:'#ffc94d', goldHot:'#fff2c0', ember:'#ff9a3d'
+};
+
+/* --------------------------- PROJECTION -------------------------------- */
+const S=17, ISO=0.7071067811865476;
+const KX=S*ISO, KY=S*ISO*0.5, KH=S*0.8660254037844386;
+const OX=282, OY=290, VZ=0.816496580927726;
+function PX(x,y){return OX+(x-y)*KX;}
+function PY(x,y,z){return OY+(x+y)*KY-z*KH;}
+function DEP(x,y,z){return x+y+VZ*z;}
+
+/* ------------------------------ CANVAS --------------------------------- */
+const stage=document.getElementById('stage');
+const out=stage.getContext('2d');
+const off=document.createElement('canvas'); off.width=640; off.height=360;
+let ctx=off.getContext('2d');
+out.imageSmoothingEnabled=false; ctx.imageSmoothingEnabled=false;
+
+/* --------------------------- RANDOM / HASH ----------------------------- */
+let _seed=987654321;
+function rnd(){ _seed=(_seed*1664525+1013904223)>>>0; return _seed/4294967296; }
+function rr(a,b){return a+(b-a)*rnd();}
+function h32(n){ n|=0; n=(n+0x6D2B79F5)|0; let t=Math.imul(n^(n>>>15),1|n);
+  t=(t+Math.imul(t^(t>>>7),61|t))^t; return ((t^(t>>>14))>>>0)/4294967296; }
+const TAU=6.283185307179586;
+const W24=TAU/24;                 /* one loop unit */
+function clamp(v,a,b){return v<a?a:v>b?b:v;}
+function lerp(a,b,t){return a+(b-a)*t;}
+function sstep(t){t=clamp(t,0,1);return t*t*(3-2*t);}
+function pulse(t,a,b){ if(t<=a||t>=b)return 0; const u=(t-a)/(b-a); return Math.sin(u*Math.PI); }
+
+/* ------------------------- WORLD GEOMETRY ------------------------------ */
+const BANK=3.2, WX0=-6.5, WX1=1.5, SX1=7.3;          /* stream + banks */
+const BX0=-12, BX1=8, BY=2.6, PT=3.05;               /* bridge plan */
+const DECK=4.4, DECKB=3.7, PAR=5.5;                  /* bridge levels */
+const AC=-2.5, AR=4.0, AH=3.4;                       /* arch */
+function gnd(x){ if(x<WX0)return BANK; if(x<WX1)return 0;
+  if(x<SX1)return (x-WX1)*(BANK/(SX1-WX1)); return BANK; }
+function archZ(x){ const t=(x-AC)/AR; if(t<-1||t>1)return -1; return AH*Math.sqrt(1-t*t); }
+function wallBot(x){ const a=archZ(x), g=gnd(x); return a>g?a:g; }
+function surfZ(x,y){
+  if(y>-3.2&&y<3.2&&x>BX0-2.6&&x<BX1+2.6){
+    if(x>=BX0&&x<=BX1)return DECK;
+    if(x>BX1)return DECK+(BANK-DECK)*Math.min(1,(x-BX1)/2.5);
+    return DECK+(BANK-DECK)*Math.min(1,(BX0-x)/2.5);
+  }
+  return gnd(x);
+}
+
+/* --------------------------- DRAW PRIMITIVES --------------------------- */
+function q4(x0,y0,x1,y1,x2,y2,x3,y3,c){ ctx.fillStyle=c; ctx.beginPath();
+  ctx.moveTo(x0,y0); ctx.lineTo(x1,y1); ctx.lineTo(x2,y2); ctx.lineTo(x3,y3);
+  ctx.closePath(); ctx.fill(); }
+function tri(x0,y0,x1,y1,x2,y2,c){ ctx.fillStyle=c; ctx.beginPath();
+  ctx.moveTo(x0,y0); ctx.lineTo(x1,y1); ctx.lineTo(x2,y2); ctx.closePath(); ctx.fill(); }
+function q3(ax,ay,az,bx,by,bz,cx,cy,cz,dx,dy,dz,c){
+  q4(PX(ax,ay),PY(ax,ay,az),PX(bx,by),PY(bx,by,bz),PX(cx,cy),PY(cx,cy,cz),PX(dx,dy),PY(dx,dy,dz),c); }
+function disc(x,y,r,c){ ctx.fillStyle=c; ctx.beginPath(); ctx.arc(x,y,r,0,TAU); ctx.fill(); }
+function ell(x,y,rx,ry,c){ ctx.fillStyle=c; ctx.beginPath(); ctx.ellipse(x,y,rx,ry,0,0,TAU); ctx.fill(); }
+/* screen-space tapered limb with light / shadow split (key light upper-left) */
+function seg(ax,ay,bx,by,w,cl,cd){
+  let dx=bx-ax, dy=by-ay; const L=Math.sqrt(dx*dx+dy*dy)||1; dx/=L; dy/=L;
+  let nx=-dy*w*0.5, ny=dx*w*0.5;
+  if(nx*(-0.55)+ny*(-0.83)<0){ nx=-nx; ny=-ny; }
+  q4(ax+nx,ay+ny,bx+nx,by+ny,bx-nx,by-ny,ax-nx,ay-ny,cd);
+  const mx=nx*0.25,my=ny*0.25;
+  q4(ax+nx,ay+ny,bx+nx,by+ny,bx+mx,by+my,ax+mx,ay+my,cl);
+}
+function gpatch(g,x,y,k,c,z){ const X=PX(x,y),Y=PY(x,y,z),a=KX*k,b=KY*k;
+  g.fillStyle=c; g.fillRect(X-a,Y-b,a*2,b*2); }
+function polyW(g,pts,z){ g.beginPath();
+  for(let i=0;i<pts.length;i++){ const X=PX(pts[i][0],pts[i][1]),Y=PY(pts[i][0],pts[i][1],z);
+    if(i)g.lineTo(X,Y); else g.moveTo(X,Y);} g.closePath(); }
+
+/* ------------------------- SPRITE FACTORIES ---------------------------- */
+function radialSprite(sz,stops){
+  const c=document.createElement('canvas'); c.width=c.height=sz;
+  const g=c.getContext('2d'); const gr=g.createRadialGradient(sz/2,sz/2,0,sz/2,sz/2,sz/2);
+  for(let i=0;i<stops.length;i++)gr.addColorStop(stops[i][0],stops[i][1]);
+  g.fillStyle=gr; g.fillRect(0,0,sz,sz); return c;
+}
+const glowGold=radialSprite(48,[[0,'rgba(255,225,150,0.95)'],[0.35,'rgba(255,180,70,0.45)'],[1,'rgba(255,150,50,0)']]);
+const poolWarm=radialSprite(64,[[0,'rgba(255,214,140,0.55)'],[0.55,'rgba(255,190,110,0.22)'],[1,'rgba(255,180,100,0)']]);
+const glowCool=radialSprite(48,[[0,'rgba(150,220,235,0.5)'],[1,'rgba(120,200,220,0)']]);
+
+/* ======================= STATIC BACKGROUND ============================== */
+const bg=document.createElement('canvas'); bg.width=640; bg.height=360;
+const bgc=bg.getContext('2d'); bgc.imageSmoothingEnabled=false;
+/* Bayer 4x4 */
+const BAY=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];
+
+const TREES=[
+  /* far bank forest */
+  [-9,-12,6.4],[-13,-7,7.2],[-8,-19,6.0],[-15,-15,7.6],[-11,-27,5.4],[-21,-9,6.8],
+  [-13,9,6.2],[-18,-2,7.0],[-14,-4,5.6],[-12,-5,6.6],[-22,-12,7.4],[-24,-16,6.2],
+  [-19,-20,5.8],[-10,-22,6.4],[-8,-16,5.2],[-9,-6,6.0],[-16,-24,5.0],[-26,-20,6.6],
+  /* near bank framing */
+  [12,-9,6.6],[16,-15,7.2],[22,-4,5.0],[11,7,6.4],[9,13,6.0],[14,10,5.6],
+  [4,16,5.4],[2,20,6.2],[26,-14,6.0],[19,-19,5.6]
+];
+const BOULDERS=[
+  [-4.2,3.0,1.15],[-2.0,12.0,0.95],[-5.0,-6.0,1.3],[0.2,-14.0,1.0],[-3.4,-22.0,1.1],
+  [3.0,2.0,0.85],[5.0,-4.0,1.0],[2.5,9.0,0.75],[6.0,12.0,0.9],
+  [-8.0,-3.0,1.2],[-9.0,6.0,1.0],[-7.2,-10.0,0.9],
+  [9.0,-6.0,1.1],[12.0,3.0,0.95],[8.2,5.0,0.8],[15.0,-9.0,1.2]
+];
+const REEDS=[];
+for(let i=0;i<26;i++){ const y=rr(-30,26); REEDS.push([WX1+rr(0.1,0.9),y,rr(0.5,1.0)]); }
+for(let i=0;i<16;i++){ const y=rr(-30,26); REEDS.push([WX0+rr(-0.7,-0.1),y,rr(0.4,0.8)]); }
+
+function drawPineShape(g,bx,by,h,sd,sway,dark,mid,lit,edge){
+  /* trunk */
+  const tw=Math.max(1.4,h*0.055*KX);
+  const ttx=bx+sway*0.35, tty=by-h*KH*0.5;
+  q4(bx-tw,by,ttx-tw*0.6,tty,ttx+tw*0.6,tty,bx+tw,by,C.woodDk);
+  q4(bx-tw,by,ttx-tw*0.6,tty,ttx-tw*0.05,tty,bx-tw*0.1,by,C.wood);
+  for(let i=0;i<3;i++){
+    const f=i/2;
+    const ty0=by-h*KH*(0.98-f*0.52);
+    const ty1=ty0+h*KH*0.34;
+    const hw=(0.16+f*0.40)*h*KX*0.52;
+    const sw=sway*(0.35+0.65*f);
+    const X=bx+sw;
+    g.fillStyle=dark; g.beginPath();
+    g.moveTo(X,ty0); g.lineTo(X+hw,ty1); g.lineTo(X+hw*0.52,ty1-h*KH*0.035);
+    g.lineTo(X+hw*0.80,ty1+h*KH*0.028); g.lineTo(X,ty1-h*KH*0.018);
+    g.lineTo(X-hw*0.80,ty1+h*KH*0.028); g.lineTo(X-hw*0.52,ty1-h*KH*0.035);
+    g.lineTo(X-hw,ty1); g.closePath(); g.fill();
+    g.fillStyle=mid; g.beginPath();
+    g.moveTo(X,ty0); g.lineTo(X-hw,ty1); g.lineTo(X-hw*0.52,ty1-h*KH*0.035);
+    g.lineTo(X-hw*0.20,ty1+h*KH*0.012); g.lineTo(X,ty1-h*KH*0.018); g.closePath(); g.fill();
+    if(i<2){ g.fillStyle=lit; g.beginPath();
+      g.moveTo(X,ty0); g.lineTo(X-hw*0.42,ty0+h*KH*0.15); g.lineTo(X-hw*0.10,ty0+h*KH*0.10);
+      g.lineTo(X+hw*0.10,ty0+h*KH*0.13); g.closePath(); g.fill(); }
+  }
+  g.fillStyle=edge;
+  g.fillRect(bx+sway-h*0.02*KX, by-h*KH*0.985, Math.max(1,h*0.03*KX), Math.max(1,h*KH*0.02));
+}
+
+function buildBackground(){
+  const g=bgc;
+  g.setTransform(1,0,0,1,0,0); g.globalAlpha=1; g.globalCompositeOperation='source-over';
+  g.fillStyle=C.pineDeep; g.fillRect(0,0,640,360);
+
+  /* ---------- FAR BANK ---------- */
+  polyW(g,[[-80,-80],[WX0,-80],[WX0,80],[-80,80]],BANK); g.fillStyle=C.pine; g.fill();
+  g.save(); g.clip();
+  let gr=g.createLinearGradient(0,-40,0,300);
+  gr.addColorStop(0,'#101a33'); gr.addColorStop(0.35,'#173329'); gr.addColorStop(1,'#1d4a34');
+  g.fillStyle=gr; g.fillRect(0,0,640,360);
+  for(let i=0;i<420;i++){
+    const x=rr(-46,-6.6), y=rr(-50,50);
+    const c=[C.pineDeep,C.pine,C.pineLit,C.moss,C.grass][(rnd()*5)|0];
+    gpatch(g,x,y,rr(0.35,1.5),c,BANK);
+  }
+  /* west approach road */
+  g.strokeStyle=C.dirt; g.lineWidth=17; g.lineCap='round';
+  g.beginPath(); g.moveTo(PX(-11,0),PY(-11,0,BANK)); g.lineTo(PX(-46,0),PY(-46,0,BANK)); g.stroke();
+  g.strokeStyle=C.mud; g.lineWidth=3;
+  g.beginPath(); g.moveTo(PX(-11,-0.7),PY(-11,-0.7,BANK)); g.lineTo(PX(-46,-0.7),PY(-46,-0.7,BANK)); g.stroke();
+  g.beginPath(); g.moveTo(PX(-11,0.7),PY(-11,0.7,BANK)); g.lineTo(PX(-46,0.7),PY(-46,0.7,BANK)); g.stroke();
+  /* far forest silhouettes (static, distant) */
+  for(let i=0;i<16;i++){
+    const x=rr(-40,-9), y=rr(-44,10);
+    const bx=PX(x,y), by=PY(x,y,BANK), h=rr(4,7);
+    g.globalAlpha=0.85;
+    drawPineShape(g,bx,by,h,i,C.pineDeep,C.pineDeep,C.pine,C.pine);
+    g.globalAlpha=1;
+  }
+  /* grass tufts + pebbles on far bank */
+  for(let i=0;i<150;i++){
+    const x=rr(-40,-6.7), y=rr(-44,40), X=PX(x,y), Y=PY(x,y,BANK);
+    if(X<-10||X>650||Y<-10||Y>370)continue;
+    const c=rnd()<0.5?C.grass:C.sage;
+    tri(X-2,Y,X,Y-rr(2,4.5),X+1,Y,c);
+    tri(X,Y,X+2,Y-rr(2,4),X+3,Y,c);
+  }
+  g.restore();
+
+  /* ---------- CLIFF FACE at x = WX0 ---------- */
+  g.beginPath();
+  g.moveTo(PX(WX0,-80),PY(WX0,-80,0)); g.lineTo(PX(WX0,80),PY(WX0,80,0));
+  g.lineTo(PX(WX0,80),PY(WX0,80,BANK)); g.lineTo(PX(WX0,-80),PY(WX0,-80,BANK));
+  g.closePath(); g.fillStyle=C.stoneDk; g.fill();
+  g.save(); g.clip();
+  for(let i=0;i<7;i++){
+    const z0=i*(BANK/7), z1=(i+1)*(BANK/7);
+    const c=[C.stoneDk,C.slate,C.stoneDk,C.teal,C.stoneDk,C.indigo,C.stoneDk][i];
+    q3(WX0,-80,z0,WX0,80,z0,WX0,80,z1,WX0,-80,z1,c);
+  }
+  for(let i=0;i<200;i++){
+    const y=rr(-60,60), z=rr(0,BANK), X=PX(WX0,y), Y=PY(WX0,y,z);
+    g.fillStyle=rnd()<0.5?'rgba(30,40,70,0.5)':'rgba(150,150,170,0.20)';
+    g.fillRect(X-rr(1,5),Y-rr(0.5,2),rr(2,9),rr(1,2.5));
+  }
+  /* mossy lip */
+  q3(WX0,-80,BANK-0.42,WX0,80,BANK-0.42,WX0,80,BANK,WX0,-80,BANK,C.moss);
+  q3(WX0,-80,BANK-0.16,WX0,80,BANK-0.16,WX0,80,BANK,WX0,-80,BANK,C.grass);
+  /* wet dark base with ordered dither */
+  for(let y=0;y<360;y++)for(let x=0;x<640;x++){
+    const Y=y; if(Y<200)continue;
+  }
+  g.globalAlpha=0.55; g.fillStyle=C.teal;
+  g.fillRect(0,PY(WX0,0,0.55)-40,640,120);
+  g.globalAlpha=1;
+  g.restore();
+
+  /* ---------- NEAR SLOPE ---------- */
+  g.beginPath();
+  g.moveTo(PX(WX1,-80),PY(WX1,-80,0)); g.lineTo(PX(SX1,-80),PY(SX1,-80,BANK));
+  g.lineTo(PX(SX1,80),PY(SX1,80,BANK)); g.lineTo(PX(WX1,80),PY(WX1,80,0));
+  g.closePath(); g.fillStyle=C.mud; g.fill();
+  g.save(); g.clip();
+  for(let i=0;i<260;i++){
+    const x=rr(WX1,SX1), y=rr(-50,50), z=gnd(x);
+    const c=[C.mud,C.dirt,C.moss,C.grass,C.teal][(rnd()*5)|0];
+    gpatch(g,x,y,rr(0.3,1.2),c,z);
+  }
+  /* wet band at waterline */
+  q3(WX1,-80,0,WX1,80,0,SX1,80,gnd(SX1),SX1,-80,gnd(SX1),'rgba(18,61,76,0.0)');
+  for(let i=0;i<120;i++){
+    const x=rr(WX1,WX1+1.3), y=rr(-50,50), z=gnd(x);
+    gpatch(g,x,y,rr(0.2,0.7),'rgba(20,50,66,0.55)',z);
+  }
+  /* pebbles */
+  for(let i=0;i<90;i++){
+    const x=rr(WX1,SX1), y=rr(-46,44), z=gnd(x), X=PX(x,y), Y=PY(x,y,z);
+    g.fillStyle=rnd()<0.5?C.stoneDk:C.stone;
+    g.fillRect(X-1,Y-1,rr(1.5,3.2),rr(1,2));
+  }
+  /* grass along the top of the bank */
+  for(let i=0;i<130;i++){
+    const x=rr(SX1-1.4,SX1+0.4), y=rr(-46,44), z=gnd(x), X=PX(x,y), Y=PY(x,y,z);
+    const c=rnd()<0.55?C.grass:C.sage;
+    tri(X-2,Y,X-1,Y-rr(2.5,5),X,Y,c); tri(X,Y,X+1.5,Y-rr(2.5,4.5),X+2.5,Y,c);
+  }
+  g.restore();
+
+  /* ---------- NEAR FLAT BANK ---------- */
+  polyW(g,[[SX1,-80],[80,-80],[80,80],[SX1,80]],BANK); g.fillStyle=C.grass; g.fill();
+  g.save(); g.clip();
+  gr=g.createLinearGradient(0,180,0,400);
+  gr.addColorStop(0,'#3f6b3c'); gr.addColorStop(1,'#4f7a44');
+  g.fillStyle=gr; g.fillRect(0,0,640,360);
+  for(let i=0;i<460;i++){
+    const x=rr(SX1,60), y=rr(-60,60);
+    const c=[C.grass,C.moss,C.pineLit,C.sage,C.dirt][(rnd()*5)|0];
+    gpatch(g,x,y,rr(0.35,1.6),c,BANK);
+  }
+  /* main east road : line x+y = 10 */
+  g.strokeStyle=C.dirt; g.lineWidth=19; g.lineCap='butt';
+  g.beginPath(); g.moveTo(PX(9.4,0.6),PY(9.4,0.6,BANK)); g.lineTo(PX(56,-46),PY(56,-46,BANK)); g.stroke();
+  g.strokeStyle='#8a7048'; g.lineWidth=13;
+  g.beginPath(); g.moveTo(PX(9.4,0.6),PY(9.4,0.6,BANK)); g.lineTo(PX(56,-46),PY(56,-46,BANK)); g.stroke();
+  g.strokeStyle=C.mud; g.lineWidth=2.4;
+  for(let k=-1;k<=1;k+=2){
+    g.beginPath(); g.moveTo(PX(9.4+k*0.75,0.6+k*0.75),PY(9.4+k*0.75,0.6+k*0.75,BANK));
+    g.lineTo(PX(56+k*0.75,-46+k*0.75),PY(56+k*0.75,-46+k*0.75,BANK)); g.stroke();
+  }
+  /* return trail : x+y ~ 15 */
+  g.strokeStyle=C.dirt; g.lineWidth=12;
+  g.beginPath(); g.moveTo(PX(7.6,8.2),PY(7.6,8.2,BANK));
+  g.lineTo(PX(11,5.2),PY(11,5.2,BANK)); g.lineTo(PX(15.4,0.6),PY(15.4,0.6,BANK));
+  g.lineTo(PX(21,-5.4),PY(21,-5.4,BANK)); g.lineTo(PX(30,-14.4),PY(30,-14.4,BANK)); g.stroke();
+  g.strokeStyle='#8a7048'; g.lineWidth=7;
+  g.beginPath(); g.moveTo(PX(7.6,8.2),PY(7.6,8.2,BANK));
+  g.lineTo(PX(11,5.2),PY(11,5.2,BANK)); g.lineTo(PX(15.4,0.6),PY(15.4,0.6,BANK));
+  g.lineTo(PX(21,-5.4),PY(21,-5.4,BANK)); g.lineTo(PX(30,-14.4),PY(30,-14.4,BANK)); g.stroke();
+  /* landing patch at bridge east foot */
+  gpatch(g,9.6,0.4,2.6,C.dirt,BANK); gpatch(g,9.6,0.4,2.0,'#8a7048',BANK);
+  /* scattered detail */
+  for(let i=0;i<220;i++){
+    const x=rr(SX1,50), y=rr(-56,50), X=PX(x,y), Y=PY(x,y,BANK);
+    if(X<-8||X>648||Y<-8||Y>368)continue;
+    const t=rnd();
+    if(t<0.55){ const c=rnd()<0.5?C.grass:C.sage;
+      tri(X-2,Y,X-1,Y-rr(2.5,5),X,Y,c); tri(X,Y,X+1.5,Y-rr(2.5,4.5),X+2.5,Y,c);
+    } else if(t<0.8){ g.fillStyle=rnd()<0.5?C.stoneDk:C.stone; g.fillRect(X-1,Y-1,rr(1.5,3.4),rr(1,2.2)); }
+    else { g.fillStyle=rnd()<0.5?C.gold:C.foam; g.fillRect(X,Y,1,1); }
+  }
+  g.restore();
+
+  /* ---------- static prop shadows on ground ---------- */
+  g.globalAlpha=0.30; g.fillStyle=C.indigo;
+  for(let i=0;i<TREES.length;i++){
+    const t=TREES[i], z=gnd(t[0]);
+    const sx=PX(t[0]+0.55*t[2]*0.22,t[1]-0.85*t[2]*0.22), sy=PY(t[0]+0.55*t[2]*0.22,t[1]-0.85*t[2]*0.22,z);
+    g.beginPath(); g.ellipse(sx,sy,t[2]*KX*0.30,t[2]*KY*0.30,0,0,TAU); g.fill();
+  }
+  for(let i=0;i<BOULDERS.length;i++){
+    const b=BOULDERS[i], z=gnd(b[0]);
+    const sx=PX(b[0]+0.4,b[1]-0.6), sy=PY(b[0]+0.4,b[1]-0.6,z);
+    g.beginPath(); g.ellipse(sx,sy,b[2]*KX*0.9,b[2]*KY*0.9,0,0,TAU); g.fill();
+  }
+  g.globalAlpha=1;
+}
+
+/* ======================= WATER BASE (dithered) ========================== */
+const wbase=document.createElement('canvas'); wbase.width=640; wbase.height=360;
+const wbc=wbase.getContext('2d');
+const waterPath=new Path2D();
+(function(){ waterPath.moveTo(PX(WX0,-80),PY(WX0,-80,0)); waterPath.lineTo(PX(WX1,-80),PY(WX1,-80,0));
+  waterPath.lineTo(PX(WX1,80),PY(WX1,80,0)); waterPath.lineTo(PX(WX0,80),PY(WX0,80,0)); waterPath.closePath(); })();
+function hex2rgb(h){return [parseInt(h.substr(1,2),16),parseInt(h.substr(3,2),16),parseInt(h.substr(5,2),16)];}
+const WR0=hex2rgb(C.waterDeep),WR1=hex2rgb(C.water),WR2=hex2rgb(C.waterLit);
+function buildWater(){
+  const img=wbc.createImageData(640,360), d=img.data;
+  for(let y=0;y<360;y++){
+    const v=(y-OY)/KY;
+    for(let x=0;x<640;x++){
+      const u=(x-OX)/KX;
+      const wx=(u+v)*0.5, wy=(v-u)*0.5;
+      if(wx<WX0||wx>WX1)continue;
+      const t=(wx-WX0)/(WX1-WX0);
+      let r,g,b;
+      if(t<0.55){ const k=t/0.55; r=lerp(WR0[0],WR1[0],k); g=lerp(WR0[1],WR1[1],k); b=lerp(WR0[2],WR1[2],k); }
+      else{ const k=(t-0.55)/0.45; r=lerp(WR1[0],WR2[0],k*0.8); g=lerp(WR1[1],WR2[1],k*0.8); b=lerp(WR1[2],WR2[2],k*0.8); }
+      /* cliff shadow */
+      if(wx<WX0+1.5){ const k=1-(wx-WX0)/1.5; r*=1-0.45*k; g*=1-0.42*k; b*=1-0.35*k; }
+      /* bridge shadow (light from -x,+y,+z) */
+      const sy=wy+3.19, sx=wx-2.03;
+      if(sx>BX0&&sx<BX1&&sy>-BY&&sy<BY){ r*=0.62; g*=0.66; b*=0.78; }
+      /* ordered 4x4 Bayer dither to 5 bits + sparkle noise */
+      const th=(BAY[(y&3)*4+(x&3)]-7.5)*3.2;
+      const n=(h32(x*73856093^y*19349663)-0.5)*7;
+      r=clamp((r+th+n)/8|0,0,31)*8+4; g=clamp((g+th+n)/8|0,0,31)*8+4; b=clamp((b+th+n)/8|0,0,31)*8+4;
+      const o=(y*640+x)*4; d[o]=r; d[o+1]=g; d[o+2]=b; d[o+3]=255;
+    }
+  }
+  wbc.putImageData(img,0,0);
+}
+
+/* ========================= BRIDGE (static) ============================== */
+const brc=document.createElement('canvas'); brc.width=640; brc.height=360;
+const brg=brc.getContext('2d'); brg.imageSmoothingEnabled=false;
+function buildBridge(){
+  const prevCtx=ctx; ctx=brg;
+  const g=brg;
+  g.setTransform(1,0,0,1,0,0); g.clearRect(0,0,640,360);
+  const N=26, xs=[];
+  for(let i=0;i<=N;i++)xs.push(BX0+(BX1-BX0)*i/N);
+
+  /* ---- far spandrel inner face (seen through the arch) ---- */
+  for(let i=0;i<N;i++){
+    const x0=xs[i],x1=xs[i+1],b0=wallBot(x0),b1=wallBot(x1);
+    if(b0>=DECKB-0.01&&b1>=DECKB-0.01)continue;
+    q3(x0,-BY,Math.min(b0,DECKB),x1,-BY,Math.min(b1,DECKB),x1,-BY,DECKB,x0,-BY,DECKB,C.indigo);
+  }
+  /* ---- barrel vault ---- */
+  const M=16;
+  for(let i=0;i<M;i++){
+    const a0=AC-AR+2*AR*i/M, a1=AC-AR+2*AR*(i+1)/M;
+    const z0=archZ(a0),z1=archZ(a1);
+    const nx=(a0+a1)*0.5-AC, nz=(z0+z1)*0.5-AH*0.35;
+    const dot=(-nx*0.35+(-nz)*0.76);
+    if(dot<=0)continue;
+    const sh=clamp(dot*1.4,0,1);
+    const col=sh>0.55?C.stoneDk:C.teal;
+    q3(a0,BY,z0,a1,BY,z1,a1,-BY,z1,a0,-BY,z0,col);
+  }
+  /* ---- deck top ---- */
+  q3(BX0,-BY,DECK,BX1,-BY,DECK,BX1,BY,DECK,BX0,BY,DECK,C.stone);
+  /* cobbles */
+  for(let x=BX0;x<=BX1;x+=1.0){
+    q3(x,-BY,DECK,x+0.055,-BY,DECK,x+0.055,BY,DECK,x,BY,DECK,C.stoneDk);
+  }
+  for(let y=-BY;y<=BY;y+=0.87){
+    q3(BX0,y,DECK,BX1,y,DECK,BX1,y+0.05,DECK,BX0,y+0.05,DECK,C.stoneDk);
+  }
+  for(let i=0;i<70;i++){
+    const x=BX0+h32(i*17)*20, y=-BY+h32(i*29)*5.2;
+    if(x>BX1-0.4||y>BY-0.3)continue;
+    q3(x,y,DECK,x+0.42,y,DECK,x+0.42,y+0.34,DECK,x,y+0.34,DECK,h32(i*7)>0.5?'#c3b190':'#ab9a7a');
+  }
+  /* deck edge shadow line */
+  q3(BX0,BY-0.12,DECK,BX1,BY-0.12,DECK,BX1,BY,DECK,BX0,BY,DECK,'#9c8b6d');
+
+  /* ---- near spandrel wall (y = +BY) ---- */
+  for(let i=0;i<N;i++){
+    const x0=xs[i],x1=xs[i+1];
+    const b0=wallBot(x0),b1=wallBot(x1);
+    if(b0>=DECK-0.02&&b1>=DECK-0.02)continue;
+    const c0=Math.min(b0,DECK),c1=Math.min(b1,DECK);
+    q3(x0,BY,c0,x1,BY,c1,x1,BY,DECK,x0,BY,DECK,C.stone);
+  }
+  /* stone courses on near wall */
+  for(let z=0.55;z<DECK;z+=0.62){
+    for(let i=0;i<N;i++){
+      const x0=xs[i],x1=xs[i+1];
+      const b0=wallBot(x0),b1=wallBot(x1);
+      if(z<b0+0.05||z>DECK-0.05)continue;
+      q3(x0,BY,z,x1,BY,z,x1,BY,z+0.05,x0,BY,z+0.05,'rgba(70,72,100,0.55)');
+    }
+  }
+  for(let i=0;i<N;i+=2){
+    const x0=xs[i],b0=wallBot(x0);
+    if(b0>DECK-0.1)continue;
+    q3(x0,BY,b0,x0+0.05,BY,b0,x0+0.05,BY,DECK,x0,BY,DECK,'rgba(70,72,100,0.4)');
+  }
+  /* arch ring voussoirs */
+  for(let i=0;i<15;i++){
+    const a0=AC-AR+2*AR*i/15, a1=AC-AR+2*AR*(i+1)/15;
+    const z0=archZ(a0),z1=archZ(a1);
+    const d0=Math.min(0.42,Math.max(0.05,AH*0.16));
+    q3(a0,BY,z0,a1,BY,z1,a1,BY,z1+d0,a0,BY,z0+d0,i%2?C.stoneLit:'#cdbb96');
+  }
+  /* wall top cornice */
+  q3(BX0,BY,DECK-0.16,BX1,BY,DECK-0.16,BX1,BY+0.1,DECK-0.16,BX0,BY+0.1,DECK-0.16,C.stoneLit);
+
+  /* ---- east + west ramps (steps) ---- */
+  for(let s=0;s<3;s++){
+    const xa=BX1+s*(2.5/3), xb=xa+2.5/3;
+    const za=DECK+(BANK-DECK)*(s/3), zb=DECK+(BANK-DECK)*((s+1)/3);
+    q3(xa,-1.9,za,xb,-1.9,za,xb,1.9,za,xa,1.9,za,C.stone);
+    q3(xb,-1.9,za,xb,1.9,za,xb,1.9,zb,xb,-1.9,zb,C.stoneDk);
+    q3(xa,-1.9,za,xb,-1.9,za,xb,-1.9,zb,xa,-1.9,za,C.slate);
+  }
+  for(let s=0;s<3;s++){
+    const xa=BX0-s*(2.5/3), xb=xa-2.5/3;
+    const za=DECK+(BANK-DECK)*(s/3), zb=DECK+(BANK-DECK)*((s+1)/3);
+    q3(xb,-1.9,za,xa,-1.9,za,xa,1.9,za,xb,1.9,za,C.stone);
+    q3(xb,-1.9,za,xb,1.9,za,xb,1.9,zb,xb,-1.9,zb,C.slate);
+  }
+
+  /* ---- parapets ---- */
+  /* near : top + outer(+y) + east end */
+  q3(BX0,BY,PAR,BX1,BY,PAR,BX1,PT,PAR,BX0,PT,PAR,C.stoneLit);
+  q3(BX0,PT,DECK,BX1,PT,DECK,BX1,PT,PAR,BX0,PT,PAR,C.stone);
+  q3(BX1,BY,DECK,BX1,PT,DECK,BX1,PT,PAR,BX1,BY,PAR,C.slate);
+  for(let x=BX0;x<BX1;x+=1.15)
+    q3(x,PT,DECK,x+0.06,PT,DECK,x+0.06,PT,PAR,x,PT,PAR,'rgba(70,72,100,0.5)');
+  q3(BX0,PT,PAR-0.14,BX1,PT,PAR-0.14,BX1,PT,PAR,BX0,PT,PAR,'#d8c8a2');
+  /* far : top + inner(+y) */
+  q3(BX0,-PT,PAR,BX1,-PT,PAR,BX1,-BY,PAR,BX0,-BY,PAR,C.stoneLit);
+  q3(BX0,-BY,DECK,BX1,-BY,DECK,BX1,-BY,PAR,BX0,-BY,PAR,C.stone);
+  q3(BX0,-BY,PAR-0.14,BX1,-BY,PAR-0.14,BX1,-BY,PAR,BX0,-BY,PAR,'#d8c8a2');
+  for(let x=BX0;x<BX1;x+=1.15)
+    q3(x,-BY,DECK,x+0.06,-BY,DECK,x+0.06,-BY,PAR,x,-BY,PAR,'rgba(70,72,100,0.45)');
+  ctx=prevCtx;
+}
+
+/* ============================ PROPS ===================================== */
+function drawBoulder(g,bx,by,r,sd){
+  const z=gnd(bx), X=PX(bx,by), Y=PY(bx,by,z);
+  const w=r*KX*1.15, h=r*KH*1.05;
+  g.globalAlpha=0.32; ell(X+w*0.5,Y,w*1.05,h*0.42,C.indigo); g.globalAlpha=1;
+  const pts=[[X-w,Y],[X-w*0.86,Y-h*0.55],[X-w*0.30,Y-h*0.95],[X+w*0.42,Y-h*0.86],[X+w,Y-h*0.30],[X+w*0.9,Y]];
+  g.fillStyle=C.stoneDk; g.beginPath(); g.moveTo(pts[0][0],pts[0][1]);
+  for(let i=1;i<pts.length;i++)g.lineTo(pts[i][0],pts[i][1]); g.closePath(); g.fill();
+  tri(X-w,Y,X-w*0.86,Y-h*0.55,X-w*0.30,Y-h*0.95,X-w*0.05,Y-h*0.35,C.stone);
+  tri(X-w*0.86,Y-h*0.55,X-w*0.30,Y-h*0.95,X+w*0.42,Y-h*0.86,X-w*0.05,Y-h*0.35,C.stoneLit);
+  tri(X+w*0.42,Y-h*0.86,X+w,Y-h*0.30,X+w*0.9,Y,X+w*0.2,Y-h*0.3,C.slate);
+  /* moss cap */
+  g.fillStyle=C.moss; g.beginPath(); g.moveTo(X-w*0.86,Y-h*0.55); g.lineTo(X-w*0.30,Y-h*0.95);
+  g.lineTo(X+w*0.42,Y-h*0.86); g.lineTo(X+w*0.10,Y-h*0.62); g.lineTo(X-w*0.40,Y-h*0.5); g.closePath(); g.fill();
+  g.fillStyle=C.grass; g.fillRect(X-w*0.5,Y-h*0.86,Math.max(1,w*0.3),Math.max(1,h*0.1));
+  if(h32(sd*91)>0.5){ g.fillStyle=C.sage; g.fillRect(X-w*0.2,Y-h*0.9,2,1); }
+}
+function drawPillar(g,wx,wy){
+  const z0=DECK, h=2.7, s=0.62;
+  const x0=wx-s,x1=wx+s,y0=wy-s,y1=wy+s;
+  const bx=PX(wx,wy), by=PY(wx,wy,z0);
+  g.globalAlpha=0.3; ell(bx+10,by+2,10,4,C.indigo); g.globalAlpha=1;
+  q3(x0,y0,z0,x1,y0,z0,x1,y1,z0,x0,y1,z0,C.stoneDk);
+  q3(x0,y1,z0,x1,y1,z0,x1,y1,z0+h,x0,y1,z0+h,C.stone);
+  q3(x1,y0,z0,x1,y1,z0,x1,y1,z0+h,x1,y0,z0+h,C.slate);
+  q3(x0,y0,z0+h,x1,y0,z0+h,x1,y1,z0+h,x0,y1,z0+h,C.stoneLit);
+  /* cap */
+  const c0=z0+h, c1=z0+h+0.28, t=0.78;
+  q3(wx-t,wy-t,c0,wx+t,wy-t,c0,wx+t,wy+t,c0,wx-t,wy+t,c0,C.stoneDk);
+  q3(wx-t,wy+t,c0,wx+t,wy+t,c0,wx+t,wy+t,c1,wx-t,wy+t,c1,C.stone);
+  q3(wx+t,wy-t,c0,wx+t,wy+t,c0,wx+t,wy+t,c1,wx+t,wy-t,c1,C.slate);
+  q3(wx-t,wy-t,c1,wx+t,wy-t,c1,wx+t,wy+t,c1,wx-t,wy+t,c1,C.stoneLit);
+  /* lantern */
+  const lz=c1+0.55;
+  q3(wx-0.26,wy-0.26,c1,wx+0.26,wy-0.26,c1,wx+0.26,wy+0.26,c1,wx-0.26,wy+0.26,c1,C.woodDk);
+  q3(wx-0.26,wy+0.26,c1,wx+0.26,wy+0.26,c1,wx+0.26,wy+0.26,lz,wx-0.26,wy+0.26,lz,C.gold);
+  q3(wx+0.26,wy-0.26,c1,wx+0.26,wy+0.26,c1,wx+0.26,wy+0.26,lz,wx+0.26,wy-0.26,lz,C.ember);
+  q3(wx-0.34,wy-0.34,lz,wx+0.34,wy-0.34,lz,wx+0.34,wy+0.34,lz,wx-0.34,wy+0.34,lz,C.woodDk);
+  tri(PX(wx,wy)-5,PY(wx,wy,lz+0.5),PX(wx,wy)-2,PY(wx,wy,lz),PX(wx,wy)+2,PY(wx,wy,lz),C.woodDk);
+}
+function drawReed(g,wx,wy,h,sd){
+  const z=gnd(wx), X=PX(wx,wy), Y=PY(wx,wy,z);
+  const sw=Math.sin(loopT*W24*3+sd*6.28)*2.2;
+  const c1=sd>0.5?C.grass:C.moss, c2=C.sage;
+  for(let i=0;i<3;i++){
+    const o=(i-1)*2.2, hh=h*KH*(0.7+0.3*h32(sd*13+i));
+    ctx.strokeStyle=i===1?c2:c1; ctx.lineWidth=1;
+    ctx.beginPath(); ctx.moveTo(X+o,Y); ctx.quadraticCurveTo(X+o+sw*0.4,Y-hh*0.6,X+o+sw,Y-hh); ctx.stroke();
+    if(i===1){ ctx.fillStyle=C.wood; ctx.fillRect(X+o+sw-1,Y-hh-2,2,3); }
+  }
+}
+function drawSign(g,wx,wy){
+  const z=gnd(wx), X=PX(wx,wy), Y=PY(wx,wy,z);
+  const h=2.3*KH;
+  g.globalAlpha=0.3; ell(X+8,Y,9,3.5,C.indigo); g.globalAlpha=1;
+  q4(X-2.5,Y,X-1.6,Y-h,X+0.4,Y-h,X+1.5,Y,C.woodDk);
+  q4(X-2.5,Y,X-1.6,Y-h,X-0.7,Y-h,X-1.2,Y,C.wood);
+  /* board */
+  const bw=22,bh=11, bx=X-4, by=Y-h+3;
+  q4(bx,by,bx+bw,by-3,bx+bw,by-3+bh,bx,by+bh,C.wood);
+  q4(bx,by,bx+bw,by-3,bx+bw,by-1,bx,by+2,'#8a6238');
+  q4(bx,by+bh-2,bx+bw,by+bh-5,bx+bw,by-3+bh,bx,by+bh,C.woodDk);
+  /* blank carved marks (no text) */
+  ctx.fillStyle=C.woodDk; ctx.fillRect(bx+4,by+2,9,1); ctx.fillRect(bx+4,by+5,6,1);
+  /* pennant */
+  const wv=Math.sin(loopT*W24*6)*3;
+  tri(X-1,Y-h+1,X-1,Y-h-9,X+13+wv,Y-h-5,C.royal);
+  tri(X-1,Y-h-9,X+13+wv,Y-h-5,X+2,Y-h-3,C.royalLit);
+}
+function drawBanner(g){
+  const bx=-11.5, by=2.3, z0=DECK;
+  const X=PX(bx,by), Y=PY(bx,by,z0);
+  const h=5.6*KH;
+  g.globalAlpha=0.3; ell(X+12,Y+2,11,4,C.indigo); g.globalAlpha=1;
+  /* pole */
+  q4(X-2,Y,X-1.1,Y-h,X+0.9,Y-h,X+2,Y,C.woodDk);
+  q4(X-2,Y,X-1.1,Y-h,X-0.2,Y-h,X-0.8,Y,C.wood);
+  disc(X,Y-h-1,2.4,C.gold);
+  /* crossbar toward -x */
+  const cxx=PX(bx-2.6,by), cyy=PY(bx-2.6,by,z0+5.35);
+  ctx.strokeStyle=C.woodDk; ctx.lineWidth=2.4;
+  ctx.beginPath(); ctx.moveTo(X,Y-h+3); ctx.lineTo(cxx,cyy); ctx.stroke();
+  ctx.strokeStyle=C.wood; ctx.lineWidth=1;
+  ctx.beginPath(); ctx.moveTo(X,Y-h+2.4); ctx.lineTo(cxx,cyy-1); ctx.stroke();
+  /* cloth grid */
+  const NX=7,NY=4, cw=2.6/NX, ch=1.55/NY;
+  const P=[];
+  for(let i=0;i<=NX;i++){
+    P[i]=[];
+    for(let j=0;j<=NY;j++){
+      const f=i/NX, e=j/NY;
+      const fl=Math.sin(f*5.2-loopT*W24*8+e*1.1)*0.30*f+Math.sin(f*9.1-loopT*W24*13)*0.10*f;
+      const wx=bx-0.15-cw*i, wy=by+fl, wz=z0+5.3-e*ch*KH/KH*1.0-0.06*Math.sin(f*6-loopT*W24*8);
+      P[i][j]=[PX(wx,wy),PY(wx,wy,wz),fl];
+    }
+  }
+  for(let i=0;i<NX;i++)for(let j=0;j<NY;j++){
+    const a=P[i][j],b=P[i+1][j],c=P[i+1][j+1],d=P[i][j+1];
+    const sh=(a[2]+c[2])*0.5;
+    let col=C.royal;
+    if(sh>0.16)col=C.royalLit; else if(sh<-0.16)col=C.royalDk;
+    q4(a[0],a[1],b[0],b[1],c[0],c[1],d[0],d[1],col);
+  }
+  /* gold emblem */
+  const e0=P[2][1],e1=P[5][1],e2=P[5][3],e3=P[2][3];
+  const ecx=(e0[0]+e2[0])*0.5, ecy=(e0[1]+e2[1])*0.5;
+  ctx.globalAlpha=0.92;
+  tri(ecx,ecy-5,ecx+6,ecy,ecx,ecy+5,C.gold);
+  tri(ecx,ecy-5,ecx-6,ecy,ecx,ecy+5,C.gold);
+  disc(ecx,ecy,1.8,C.goldHot);
+  ctx.globalAlpha=1;
+  /* finial tassels */
+  ctx.fillStyle=C.gold;
+  ctx.fillRect(P[NX][0][0]-1,P[NX][0][1]-1,2,2);
+}
+
+/* ======================= PATHS FOR GOBLINS ============================== */
+function makePath(p){
+  const segs=[]; let tot=0;
+  for(let i=0;i<p.length-1;i++){
+    const dx=p[i+1][0]-p[i][0], dy=p[i+1][1]-p[i][1], L=Math.hypot(dx,dy);
+    segs.push({x:p[i][0],y:p[i][1],dx:dx/L,dy:dy/L,L:L,s:tot}); tot+=L;
+  }
+  return {sg:segs,tot:tot};
+}
+const _pp=[0,0];
+function pathAt(P,s){
+  s=clamp(s,0,P.tot); const sg=P.sg; let i=0;
+  while(i<sg.length-1&&s>sg[i].s+sg[i].L)i++;
+  const q=sg[i], t=(s-q.s)/q.L;
+  _pp[0]=q.x+q.dx*q.L*t; _pp[1]=q.y+q.dy*q.L*t; return _pp;
+}
+const CHARGE=makePath([[24,-14],[11,-1],[8.6,0.2],[3,0.6],[0.8,0.9]]);
+const T_CHARGE=5.5,T_CLASH=6.3,T_FLY=7.3,T_SPLASH=8.1,T_SWIM=12.1,T_CLIMB=14.5;
+
+const NG=20, G=[];
+for(let i=0;i<NG;i++){
+  const lane=-1.45+3.0*(i/(NG-1))+rr(-0.12,0.12);
+  const ph=((i+0.5)/NG)*24+rr(-0.35,0.35);
+  const end=pathAt(CHARGE,CHARGE.tot);
+  const ex=end[0]+lane*0.6, ey=end[1]+lane*0.9;
+  const landY=4.3+rnd()*2.2, landX=ex-1.6-rnd()*2.4;
+  G.push({lane:lane,ph:ph,ex:ex,ey:ey,lx:clamp(landX,-5.6,0.6),ly:landY,
+    sc:rr(0.88,1.12),tint:(rnd()*3)|0,ret:makePath([[SX1,landY+2.6],[10.2,landY+0.4],[15.4,0.6],[21,-5.4],[24,-14]]),
+    cy:landY+2.6});
+}
+
+/* ========================= CHARACTER DRAW =============================== */
+function drawKnight(x,y,p){
+  const g=ctx;
+  g.save(); g.translate(x,y);
+  const b=p.bob;
+  const hipY=-15+b, shY=-25+b, hdY=-29.5+b, ln=p.lean;
+  /* cape */
+  const cw=Math.sin(loopT*W24*7+p.ph)*2.0;
+  tri(-4+ln*0.2,shY+1,-9+cw,hipY+4,-3+ln*0.2,hipY-1,C.royalDk);
+  tri(-4+ln*0.2,shY+1,-7+cw*0.7,hipY+2,-3+ln*0.2,hipY-2,C.royal);
+  /* far leg */
+  seg(-2.2,hipY,-2.2-p.st*4.2,0,4.4,C.steelDk,C.steelDk);
+  q4(-4.6-p.st*4.2,-1.4,-0.4-p.st*4.2,-1.4,-0.2-p.st*4.2,0.4,-4.8-p.st*4.2,0.4,C.steelDk);
+  /* far arm (sword arm behind) */
+  /* torso */
+  q4(-6+ln*0.25,hipY,6+ln*0.25,hipY,5+ln,shY,-5+ln,shY,C.royal);
+  q4(-6+ln*0.25,hipY,-1+ln*0.25,hipY,-1+ln,shY,-5+ln,shY,C.royalDk);
+  q4(-6+ln*0.25,hipY,6+ln*0.25,hipY,6+ln*0.25,hipY-2,-6+ln*0.25,hipY-2,C.gold);
+  q4(-4+ln,shY,4+ln,shY,3+ln,shY+2.4,-3+ln,shY+2.4,C.steel);
+  /* tabard emblem */
+  tri(1+ln*0.6,hipY-3.5,4+ln*0.6,hipY-6.5,1+ln*0.6,hipY-9,C.gold);
+  tri(1+ln*0.6,hipY-3.5,-2+ln*0.6,hipY-6.5,1+ln*0.6,hipY-9,C.goldHot);
+  /* near leg */
+  seg(2.2,hipY,2.2+p.st*4.2,0,4.6,C.steel,C.steelLit);
+  q4(0.0+p.st*4.2,-1.4,4.6+p.st*4.2,-1.4,4.9+p.st*4.2,0.4,0.2+p.st*4.2,0.4,C.steelDk);
+  /* head + great helm */
+  disc(ln*1.1,hdY,4.6,C.steel);
+  disc(ln*1.1-1.1,hdY-1.1,3.0,C.steelLit);
+  ctx.fillStyle=C.steelDk; ctx.fillRect(ln*1.1-4.4,hdY+1.2,8.8,2.6);
+  ctx.fillStyle=C.indigo; ctx.fillRect(ln*1.1-3.4,hdY-0.6,6.4,1.5);
+  ctx.fillStyle=C.goldHot; ctx.fillRect(ln*1.1+0.6,hdY-0.4,1.6,1.0);
+  /* plume */
+  const pw=Math.sin(loopT*W24*9+p.ph)*1.6;
+  tri(ln*1.1-1,hdY-4.2,ln*1.1-5+pw,hdY-11,ln*1.1+1.5,hdY-5.5,C.royalLit);
+  tri(ln*1.1-1,hdY-4.2,ln*1.1-3+pw*0.6,hdY-9,ln*1.1+0.5,hdY-5,C.royal);
+  /* sword arm + sword */
+  const sa=p.swordA, sx=3+ln, sy=shY+2;
+  const hx=sx+Math.cos(sa)*7.5, hy=sy+Math.sin(sa)*7.5;
+  seg(sx,sy,hx,hy,3.6,C.steel,C.steelDk);
+  disc(hx,hy,2.0,C.steelLit);
+  const bl=17, tx=hx+Math.cos(sa)*bl, ty=hy+Math.sin(sa)*bl;
+  seg(hx,hy,tx,ty,2.6,C.steelLit,C.steelDk);
+  const gx=Math.cos(sa+1.57)*4.4, gy=Math.sin(sa+1.57)*4.4;
+  seg(hx-gx,hy-gy,hx+gx,hy+gy,2.0,C.gold,C.ember);
+  disc(hx-Math.cos(sa)*2.4,hy-Math.sin(sa)*2.4,1.7,C.gold);
+  /* shield arm + heater shield (front) */
+  const shx=7.5+p.shield*3.2, shy=shY+5.5-p.shield*2.0;
+  seg(3+ln,shY+2,shx-2,shy,3.8,C.steel,C.steelDk);
+  g.save(); g.translate(shx,shy); g.rotate(-0.10-p.shield*0.12);
+  ctx.fillStyle=C.steelLit; g.beginPath();
+  g.moveTo(-7,-8); g.lineTo(7,-8); g.lineTo(6.4,1.5); g.lineTo(0,9); g.lineTo(-6.4,1.5); g.closePath(); g.fill();
+  ctx.fillStyle=C.royal; g.beginPath();
+  g.moveTo(-5.4,-6.4); g.lineTo(5.4,-6.4); g.lineTo(4.9,1.0); g.lineTo(0,7.2); g.lineTo(-4.9,1.0); g.closePath(); g.fill();
+  ctx.fillStyle=C.royalDk; g.beginPath();
+  g.moveTo(-5.4,-6.4); g.lineTo(-1.2,-6.4); g.lineTo(-1.2,6.0); g.lineTo(0,7.2); g.lineTo(-4.9,1.0); g.closePath(); g.fill();
+  tri(0,-4.6,3.4,-0.6,0,3.4,C.gold); tri(0,-4.6,-3.4,-0.6,0,3.4,C.goldHot);
+  disc(0,-0.6,1.5,C.goldHot);
+  g.restore();
+  g.restore();
+}
+
+function drawGoblin(x,y,p,sc,tint){
+  const g=ctx;
+  g.save(); g.translate(x,y); g.scale(sc,sc);
+  if(p.rot){ g.translate(0,-12); g.rotate(p.rot); g.translate(0,12); }
+  g.scale(p.face,1);
+  const b=p.bob, hipY=-10+b, shY=-16.5+b, hdY=-21+b, hx=2.5+ (p.lean||0);
+  const skin=[C.goblin,C.goblinLt,C.moss][tint];
+  const skinD=[C.goblinDk,C.goblin,C.goblinDk][tint];
+  /* far leg */
+  seg(-1.2,hipY,-1.2-p.st*4.4,0,3.2,skinD,skinD);
+  /* tail */
+  tri(-4,hipY-1,-9-p.tw,hipY+2,-4,hipY+2,skinD);
+  /* torso */
+  q4(-5,hipY,5.5,hipY,6.5,shY,-3.5,shY-1.2,skin);
+  q4(-5,hipY,-0.5,hipY,-0.5,shY-0.6,-3.5,shY-1.2,skinD);
+  /* loin cloth */
+  q4(-5,hipY,5.5,hipY,4.5,hipY+4.5,-4,hipY+4.5,C.wood);
+  q4(-5,hipY,0,hipY,0,hipY+4.5,-4,hipY+4.5,C.woodDk);
+  /* far arm */
+  seg(-1,shY+1,-4-p.ast*3,shY+8,3.0,skinD,skinD);
+  /* head */
+  disc(hx,hdY,5.4,skin);
+  disc(hx-1.4,hdY-1.5,3.4,C.goblinLt);
+  /* ears */
+  tri(hx-4.6,hdY-1.5,hx-10.5,hdY-5.5,hx-4.2,hdY+1.6,skinD);
+  tri(hx+4.4,hdY-1.5,hx+9.5,hdY-6.0,hx+4.6,hdY+1.4,skin);
+  /* jaw + teeth */
+  ctx.fillStyle=skinD; ctx.fillRect(hx-3.4,hdY+2.2,7.4,2.6);
+  ctx.fillStyle=C.foam; ctx.fillRect(hx+0.4,hdY+2.4,1.4,1.6); ctx.fillRect(hx+2.6,hdY+2.4,1.4,1.6);
+  /* eyes */
+  ctx.fillStyle=C.gold; ctx.fillRect(hx+0.2,hdY-1.6,2.0,2.0); ctx.fillRect(hx+3.4,hdY-1.8,1.8,1.8);
+  ctx.fillStyle=C.goldHot; ctx.fillRect(hx+0.8,hdY-1.2,1.0,1.0);
+  /* horned helmet */
+  ctx.fillStyle=C.woodDk; g.beginPath();
+  g.moveTo(hx-5.4,hdY-2.0); g.quadraticCurveTo(hx,hdY-9.4,hx+5.6,hdY-2.2);
+  g.lineTo(hx+4.4,hdY-3.4); g.lineTo(hx-4.6,hdY-3.2); g.closePath(); g.fill();
+  ctx.fillStyle=C.wood; ctx.fillRect(hx-4.6,hdY-3.6,9.4,1.6);
+  tri(hx-4.6,hdY-3.6,hx-8.6,hdY-9.0,hx-3.0,hdY-5.0,C.foam);
+  tri(hx+4.8,hdY-3.6,hx+8.2,hdY-9.4,hx+3.2,hdY-5.2,C.foam);
+  /* near arm + club */
+  const ax=2, ay=shY+1.5, ahx=ax+p.ast*4.5, ahy=ay+7.5-p.ast*2.0;
+  seg(ax,ay,ahx,ahy,3.4,skin,C.goblinDk);
+  const ca=p.clubA, clx=ahx+Math.cos(ca)*11, cly=ahy+Math.sin(ca)*11;
+  seg(ahx,ahy,clx,cly,2.6,C.wood,C.woodDk);
+  disc(clx,cly,3.6,C.woodDk); disc(clx-1,cly-1,2.2,C.wood);
+  tri(clx-3.4,cly-2.4,clx-6.4,cly-5.4,clx-1.6,cly-3.0,C.stoneDk);
+  tri(clx+2.6,cly-2.8,clx+5.6,cly-6.0,clx+1.4,cly-3.2,C.stoneDk);
+  /* buckler */
+  const bxx=-1.5+p.bk*2.0, byy=shY+6.5;
+  disc(bxx,byy,5.0,C.woodDk); disc(bxx-0.6,byy-0.6,4.0,C.wood);
+  disc(bxx-0.6,byy-0.6,1.5,C.stoneDk);
+  ctx.strokeStyle=C.woodDk; ctx.lineWidth=1;
+  ctx.beginPath(); ctx.arc(bxx,byy,4.4,0,TAU); ctx.stroke();
+  /* near leg */
+  seg(1.4,hipY,1.4+p.st*4.4,0,3.4,skin,skinD);
+  g.restore();
+}
+
+/* ========================= WATER ANIMATION ============================== */
+function drawWaterFX(t){
+  const g=ctx;
+  g.save(); g.clip(waterPath);
+  /* flowing streaks */
+  for(let i=0;i<52;i++){
+    const x0=WX0+0.35+h32(i*13)*7.3;
+    const n=1+(i%2);
+    const yy=-46+((h32(i*7)*92+t*(92*n/24))%92);
+    const len=0.45+h32(i*3)*1.35;
+    const X=PX(x0,yy),Y=PY(x0,yy,0),X2=PX(x0,yy+len),Y2=PY(x0,yy+len,0);
+    g.globalAlpha=0.16+0.42*h32(i*5);
+    g.strokeStyle=(i%3===0)?C.foam:C.waterLit;
+    g.lineWidth=(i%4===0)?1.6:1;
+    g.beginPath(); g.moveTo(X,Y); g.lineTo(X2,Y2); g.stroke();
+  }
+  g.globalAlpha=1;
+  /* whitecaps */
+  for(let i=0;i<26;i++){
+    const x0=WX0+0.6+h32(i*23)*6.8;
+    const n=1+((i%3)===0?1:0);
+    const yy=-46+((h32(i*11)*92+t*(92*n/24))%92);
+    const X=PX(x0,yy),Y=PY(x0,yy,0);
+    const s=1+h32(i*17)*2.2, bo=Math.sin(t*W24*10+i)*0.7;
+    g.globalAlpha=0.35+0.4*h32(i*19);
+    g.fillStyle=C.foam;
+    g.beginPath(); g.moveTo(X-s,Y+bo); g.lineTo(X,Y-2.2*s+bo); g.lineTo(X+s,Y+bo); g.closePath(); g.fill();
+  }
+  g.globalAlpha=1;
+  /* edge foam */
+  for(let i=0;i<40;i++){
+    const yy=-46+((i*2.3+t*(92/24))%92);
+    const wob=Math.sin(t*W24*12+i*1.7)*0.22;
+    let X=PX(WX1+wob,yy),Y=PY(WX1+wob,yy,0);
+    g.globalAlpha=0.30+0.35*h32(i*31); g.fillStyle=C.foam;
+    g.fillRect(X-1.5,Y-0.8,3,1.4);
+    X=PX(WX0-wob*0.6,yy+1.1); Y=PY(WX0-wob*0.6,yy+1.1,0);
+    g.globalAlpha=0.22+0.3*h32(i*37);
+    g.fillRect(X-1,Y-0.7,2.4,1.2);
+  }
+  g.globalAlpha=1;
+  /* sparkles */
+  for(let i=0;i<34;i++){
+    const x0=WX0+0.5+h32(i*41)*7.0, yy=-46+h32(i*43)*92;
+    const tw=Math.sin(t*W24*16+i*2.3);
+    if(tw<0.55)continue;
+    const X=PX(x0,yy),Y=PY(x0,yy,0);
+    g.globalAlpha=(tw-0.55)*1.6; g.fillStyle=C.goldHot;
+    g.fillRect(X,Y,1.4,1.4);
+  }
+  g.globalAlpha=1;
+  g.restore();
+}
+
+/* ============================ FX PASS =================================== */
+function sparkBurst(x,y,age,seed){
+  const g=ctx, a=clamp(1-age,0,1);
+  g.globalCompositeOperation='lighter';
+  g.globalAlpha=a*0.85;
+  g.drawImage(glowGold,x-11,y-11,22,22);
+  g.globalCompositeOperation='source-over';
+  for(let i=0;i<7;i++){
+    const ang=h32(seed*31+i*7)*TAU, sp=16+h32(seed*13+i*3)*44;
+    const tt=age*0.5;
+    const dx=Math.cos(ang)*sp*tt, dy=Math.sin(ang)*sp*tt+52*tt*tt;
+    g.globalAlpha=a;
+    g.fillStyle=(i%3)?C.gold:C.goldHot;
+    const s=(i%2)?3:2;
+    g.fillRect(x+dx-s*0.5,y+dy-s*0.5,s,s);
+  }
+  g.globalAlpha=1;
+}
+function splashFX(x,y,age,seed){
+  const g=ctx, a=clamp(1-age,0,1);
+  const hg=15*Math.sin(clamp(age,0,1)*Math.PI);
+  g.globalAlpha=a*0.9; g.fillStyle=C.foam;
+  g.beginPath(); g.moveTo(x-4.5,y); g.lineTo(x-2.2,y-hg); g.lineTo(x+2.0,y-hg*0.85); g.lineTo(x+4.5,y); g.closePath(); g.fill();
+  for(let i=0;i<8;i++){
+    const ang=-Math.PI/2+(h32(seed*11+i)-0.5)*1.9, sp=18+h32(seed*3+i)*30;
+    const tt=age*0.85;
+    const dx=Math.cos(ang)*sp*tt, dy=Math.sin(ang)*sp*tt+58*tt*tt;
+    g.fillRect(x+dx-1,y+dy-1,2.2,2.2);
+  }
+  g.globalAlpha=a*0.75; g.strokeStyle=C.foam; g.lineWidth=1;
+  g.beginPath(); g.ellipse(x,y,4+age*24,2+age*12,0,0,TAU); g.stroke();
+  g.globalAlpha=a*0.45;
+  g.beginPath(); g.ellipse(x,y,2+age*38,1+age*19,0,0,TAU); g.stroke();
+  g.globalAlpha=1;
+}
+function dustFX(x,y,age,seed){
+  const g=ctx,a=clamp(1-age,0,1);
+  g.globalAlpha=a*0.42; g.fillStyle=C.dirt;
+  const r=1.5+age*5;
+  g.beginPath(); g.ellipse(x-age*7,y-age*4,r,r*0.6,0,0,TAU); g.fill();
+  g.globalAlpha=a*0.3; g.fillStyle=C.sage;
+  g.beginPath(); g.ellipse(x-age*10-2,y-age*6,r*0.7,r*0.4,0,0,TAU); g.fill();
+  g.globalAlpha=1;
+}
+function swimRing(x,y,ph){
+  const g=ctx;
+  g.globalAlpha=0.35+0.25*Math.sin(ph);
+  g.strokeStyle=C.foam; g.lineWidth=1;
+  g.beginPath(); g.ellipse(x,y,7+Math.sin(ph)*1.5,3.5+Math.sin(ph)*0.7,0,0,TAU); g.stroke();
+  g.globalAlpha=1;
+}
+
+/* ======================= RENDER LIST ==================================== */
+const POOL=[]; let RN=0; const ORD=[];
+function push(d,k,a,b,c,e,f){ let o=POOL[RN]; if(!o)o=POOL[RN]={};
+  o.d=d;o.k=k;o.a=a;o.b=b;o.c=c;o.e=e;o.f=f; RN++; }
+function cmpOrd(i,j){ return POOL[i].d-POOL[j].d; }
+const K_TREE=1,K_BOUL=2,K_KNIGHT=3,K_GOB=4,K_PILLAR=5,K_BANNER=6,K_SIGN=7,K_REED=8;
+
+/* knight formation */
+const KN=[[-5.4,-1.5],[-4.2,1.2],[-3.0,-0.3],[-2.0,1.5],[-1.0,-1.0]];
+
+/* goblin runtime state (recomputed each frame, pure function of t) */
+const GS=[];
+for(let i=0;i<NG;i++)GS.push({x:0,y:0,z:0,sx:0,sy:0,face:-1,st:0,ast:0,bob:0,rot:0,
+  swordA:0,clubA:0,bk:0,tw:0,lean:0,swim:false,ground:true,px:0,py:0,dust:0,land:false});
+
+function goblinState(i,t){
+  const Gg=G[i], o=GS[i];
+  const tau=((t+Gg.ph)%24+24)%24;
+  o.rot=0; o.swim=false; o.land=false; o.dust=0; o.ground=true;
+  const runph=(tau/0.4+i*0.137)%1;
+  o.st=Math.sin(runph*TAU); o.ast=-Math.sin(runph*TAU)*0.8;
+  o.bob=-Math.abs(Math.sin(runph*TAU))*1.6;
+  o.tw=Math.sin(runph*TAU+1.2)*2.0;
+  o.clubA=-1.9+Math.sin(runph*TAU)*0.5;
+  o.bk=0.3+0.3*Math.sin(runph*TAU+2);
+  o.lean=0;
+  if(tau<T_CHARGE){
+    const u=tau/T_CHARGE;
+    const s=CHARGE.tot*(u*0.72+0.28*sstep(u));
+    const p=pathAt(CHARGE,s);
+    o.x=p[0]+Gg.lane*0.6; o.y=p[1]+Gg.lane*0.9; o.z=surfZ(o.x,o.y);
+    o.face=-1; o.dust=1; o.px=-1;
+  } else if(tau<T_CLASH){
+    const u=(tau-T_CHARGE)/(T_CLASH-T_CHARGE);
+    o.x=Gg.ex-0.35*Math.sin(u*Math.PI); o.y=Gg.ey; o.z=DECK+0.25*Math.sin(u*Math.PI*2);
+    o.face=-1; o.clubA=-2.6+u*2.4; o.st=0.5; o.ast=-0.6; o.lean=-1.2; o.px=-1;
+  } else if(tau<T_FLY){
+    const u=(tau-T_CLASH)/(T_FLY-T_CLASH);
+    const z0=DECK+1.0, T=1.0, b=17.1, a=11.7;
+    o.x=lerp(Gg.ex,Gg.lx,u); o.y=lerp(Gg.ey,Gg.ly,u*u*0.35+u*0.65);
+    o.z=z0+a*(u*T)-b*(u*T)*(u*T);
+    o.rot=u*TAU*1.35; o.face=-1; o.st=0.9; o.ast=0.9; o.clubA=-0.6; o.ground=false; o.px=-1;
+  } else if(tau<T_SPLASH){
+    const u=(tau-T_FLY)/(T_SPLASH-T_FLY);
+    o.x=Gg.lx; o.y=Gg.ly; o.z=-0.55-0.35*Math.sin(u*Math.PI);
+    o.swim=true; o.face=1; o.st=0.4; o.ast=0.7; o.px=1; o.land=true;
+  } else if(tau<T_SWIM){
+    const u=(tau-T_SPLASH)/(T_SWIM-T_SPLASH);
+    if(u<0.22){ const k=u/0.22; o.x=Gg.lx; o.y=Gg.ly; o.z=-0.75+0.25*k; }
+    else if(u<0.62){ const k=(u-0.22)/0.40; o.x=Gg.lx-0.35*k; o.y=Gg.ly+2.6*k; o.z=-0.5+0.12*Math.sin(k*9); }
+    else{ const k=(u-0.62)/0.38; const sx=Gg.lx-0.35, sy=Gg.ly+2.6;
+      o.x=lerp(sx,WX1+0.1,k); o.y=lerp(sy,Gg.cy,k); o.z=-0.4+0.1*Math.sin(k*11); }
+    o.swim=true; o.face=1; o.st=Math.sin(u*40); o.ast=Math.sin(u*40+1.5); o.px=1;
+  } else if(tau<T_CLIMB){
+    const u=(tau-T_CLIMB)/(T_CLIMB-T_CLIMB+ (T_CLIMB-T_SWIM));
+    const k=sstep(u);
+    o.x=lerp(WX1+0.1,SX1,k); o.y=Gg.cy; o.z=gnd(o.x);
+    o.face=1; o.st=Math.sin(u*26); o.ast=-Math.sin(u*26); o.lean=2.2; o.bob=-Math.abs(Math.sin(u*26))*1.4;
+    o.dust=1; o.px=1;
+  } else {
+    const u=(tau-T_CLIMB)/(24-T_CLIMB);
+    const s=Gg.ret.tot*u;
+    const p=pathAt(Gg.ret,s);
+    o.x=p[0]; o.y=p[1]; o.z=gnd(o.x);
+    o.face=1; o.dust=1; o.px=1; o.lean=0.8;
+  }
+  o.sx=PX(o.x,o.y); o.sy=PY(o.x,o.y,o.z);
+  return o;
+}
+
+/* ========================== FRAME RENDER ================================ */
+let loopT=0;
+function buildList(t){
+  RN=0;
+  for(let i=0;i<TREES.length;i++){
+    const tr=TREES[i]; push(DEP(tr[0],tr[1],gnd(tr[0])),K_TREE,tr[0],tr[1],tr[2],i,0);
+  }
+  for(let i=0;i<BOULDERS.length;i++){
+    const b=BOULDERS[i]; push(DEP(b[0],b[1],gnd(b[0])),K_BOUL,b[0],b[1],b[2],i,0);
+  }
+  for(let i=0;i<REEDS.length;i++){
+    const r=REEDS[i]; push(DEP(r[0],r[1],gnd(r[0])),K_REED,r[0],r[1],r[2],i,0);
+  }
+  push(DEP(-11.5,2.3,DECK),K_BANNER,0,0,0,0,0);
+  push(DEP(11.5,3.5,BANK),K_SIGN,11.5,3.5,0,0,0);
+  push(DEP(-11.4,-2.85,DECK),K_PILLAR,-11.4,-2.85,0,0,0);
+  push(DEP(-11.4,2.85,DECK),K_PILLAR,-11.4,2.85,0,0,0);
+  push(DEP(7.4,-2.85,DECK),K_PILLAR,7.4,-2.85,0,0,0);
+  push(DEP(7.4,2.85,DECK),K_PILLAR,7.4,2.85,0,0,0);
+  for(let i=0;i<NG;i++){
+    const o=goblinState(i,t);
+    push(DEP(o.x,o.y,Math.max(o.z,0)),K_GOB,i,0,0,0,0);
+  }
+  for(let k=0;k<5;k++){
+    const kx=KN[k][0], ky=KN[k][1];
+    push(DEP(kx,ky,DECK),K_KNIGHT,k,0,0,0,0);
+  }
+  ORD.length=RN; for(let i=0;i<RN;i++)ORD[i]=i;
+  ORD.sort(cmpOrd);
+}
+function drawItem(o){
+  switch(o.k){
+    case K_TREE:{
+      const sd=o.e, bx=PX(o.a,o.b), by=PY(o.a,o.b,gnd(o.a));
+      const sw=Math.sin(loopT*W24*2+sd*1.7)*o.c*0.055*KX;
+      drawPineShape(ctx,bx,by,o.c,sd,sw,C.pineDeep,C.pine,C.pineLit,C.sage);
+      break; }
+    case K_BOUL: drawBoulder(ctx,o.a,o.b,o.c,o.d||o.e); break;
+    case K_REED: drawReed(ctx,o.a,o.b,o.c,o.e); break;
+    case K_PILLAR: drawPillar(ctx,o.a,o.b); break;
+    case K_BANNER: drawBanner(ctx); break;
+    case K_SIGN: drawSign(ctx,o.a,o.b); break;
+    case K_KNIGHT: drawKnightAt(o.a); break;
+    case K_GOB: drawGoblinAt(o.a); break;
+  }
+}
+function drawKnightAt(k){
+  const kx=KN[k][0], ky=KN[k][1];
+  const cp=((loopT/1.2)+k*0.19)%1;
+  const sw=pulse(cp,0.34,0.66);
+  const bash=pulse(cp,0.58,0.86);
+  const st=Math.sin(cp*TAU);
+  const bob=-Math.abs(Math.sin(cp*TAU))*1.3;
+  const sx=PX(kx,ky), sy=PY(kx,ky,DECK);
+  /* shadow on deck */
+  ctx.globalAlpha=0.30; ctx.fillStyle=C.indigo;
+  const shx=PX(kx+0.62,ky-0.95), shy=PY(kx+0.62,ky-0.95,DECK);
+  ctx.beginPath(); ctx.ellipse(shx,shy,11,4.2,0,0,TAU); ctx.fill();
+  ctx.globalAlpha=1;
+  drawKnight(sx,sy,{bob:bob,st:st,lean:sw*2.2-0.6,shield:bash*0.9+0.1,
+    swordA:-2.5+sw*3.9,ph:k*1.3});
+}
+function drawGoblinAt(i){
+  const o=GS[i];
+  /* shadow */
+  if(!o.swim){
+    const sz=surfZ(o.x,o.y);
+    ctx.globalAlpha=0.28; ctx.fillStyle=C.indigo;
+    const shx=PX(o.x+0.42,o.y-0.62), shy=PY(o.x+0.42,o.y-0.62,sz);
+    ctx.beginPath(); ctx.ellipse(shx,shy,7.5*o.sc,3.0*o.sc,0,0,TAU); ctx.fill();
+    ctx.globalAlpha=1;
+  }
+  if(o.swim){
+    /* body mostly submerged: draw at water level with clip-ish overlay */
+    const wx=PX(o.x,o.y), wy=PY(o.x,o.y,0);
+    swimRing(wx,wy,loopT*3+i);
+    ctx.save();
+    ctx.beginPath(); ctx.rect(wx-14,wy-26,28,26); ctx.clip();
+    drawGoblin(wx,wy+7,{st:o.st,ast:o.ast,bob:Math.sin(loopT*4+i)*1.2,rot:0,face:o.face,
+      clubA:-1.4+Math.sin(loopT*6+i)*0.6,bk:0.4,tw:o.tw,lean:0},o.sc*0.95,o.tint);
+    ctx.restore();
+    ctx.globalAlpha=0.55; ctx.fillStyle=C.water;
+    ctx.fillRect(wx-13,wy-3,26,4);
+    ctx.globalAlpha=0.8; ctx.fillStyle=C.foam;
+    ctx.fillRect(wx-9,wy-2,5,1.4); ctx.fillRect(wx+3,wy-1,6,1.4);
+    ctx.globalAlpha=1;
+    return;
+  }
+  drawGoblin(o.sx,o.sy,{st:o.st,ast:o.ast,bob:o.bob,rot:o.rot,face:o.face,
+    clubA:o.clubA,bk:o.bk,tw:o.tw,lean:o.lean},o.sc,o.tint);
+}
+
+/* ------------------------------ LIGHTS --------------------------------- */
+const POOLS=[];
+for(let i=0;i<14;i++){
+  const onBridge=i<6;
+  POOLS.push({x:onBridge?BX0+1+h32(i*7)*18:rr(SX1,26),
+    y:onBridge?rr(-2.2,2.2):rr(-24,20), z:onBridge?DECK:BANK,
+    r:rr(14,30), ph:h32(i*13)*TAU, br:rr(0.5,1)});
+}
+function drawLightPools(t){
+  const g=ctx;
+  g.globalCompositeOperation='lighter';
+  for(let i=0;i<POOLS.length;i++){
+    const p=POOLS[i];
+    const fl=0.55+0.45*Math.sin(t*W24*4+p.ph);
+    g.globalAlpha=0.10*p.br*fl;
+    const X=PX(p.x,p.y),Y=PY(p.x,p.y,p.z);
+    g.drawImage(poolWarm,X-p.r,Y-p.r*0.5,p.r*2,p.r);
+  }
+  /* two god-ray shafts through the canopy */
+  g.globalAlpha=0.055;
+  g.fillStyle='#ffdca0';
+  g.beginPath(); g.moveTo(120,-20); g.lineTo(196,-20); g.lineTo(430,360); g.lineTo(330,360); g.closePath(); g.fill();
+  g.globalAlpha=0.04;
+  g.beginPath(); g.moveTo(430,-20); g.lineTo(478,-20); g.lineTo(660,300); g.lineTo(600,300); g.closePath(); g.fill();
+  g.globalAlpha=1;
+  g.globalCompositeOperation='source-over';
+}
+function drawLanternGlow(t){
+  const g=ctx;
+  g.globalCompositeOperation='lighter';
+  const ps=[[-11.4,-2.85],[-11.4,2.85],[7.4,-2.85],[7.4,2.85]];
+  for(let i=0;i<4;i++){
+    const p=ps[i], fl=0.72+0.28*Math.sin(t*W24*18+i*2.1)+0.08*Math.sin(t*W24*41+i);
+    const X=PX(p[0],p[1]), Y=PY(p[0],p[1],DECK+2.7+0.28+0.55);
+    g.globalAlpha=0.42*fl;
+    g.drawImage(glowGold,X-22,Y-22,44,44);
+  }
+  /* banner finial glow + cool water sheen */
+  g.globalAlpha=0.16;
+  g.drawImage(glowCool,PX(-2,6)-40,PY(-2,6,0)-16,80,40);
+  g.globalAlpha=1;
+  g.globalCompositeOperation='source-over';
+}
+
+/* ------------------------------ FX ------------------------------------- */
+function drawFX(t){
+  const g=ctx;
+  /* goblin clash sparks + launch sparks + splash + dust */
+  for(let i=0;i<NG;i++){
+    const Gg=G[i], tau=((t+Gg.ph)%24+24)%24;
+    if(tau>T_CHARGE+0.15&&tau<T_CHARGE+0.75){
+      const age=(tau-T_CHARGE-0.15)/0.6;
+      sparkBurst(PX(Gg.ex,Gg.ey)+4,PY(Gg.ex,Gg.ey,DECK+1.5),age,i*2+1);
+    }
+    if(tau>T_CLASH-0.05&&tau<T_CLASH+0.45){
+      const age=(tau-T_CLASH+0.05)/0.5;
+      sparkBurst(PX(Gg.ex,Gg.ey)-2,PY(Gg.ex,Gg.ey,DECK+2.0),age,i*2+2);
+    }
+    if(tau>T_FLY-0.02&&tau<T_FLY+0.85){
+      const age=(tau-T_FLY+0.02)/0.87;
+      splashFX(PX(Gg.lx,Gg.ly),PY(Gg.lx,Gg.ly,0),age,i*3+5);
+    }
+    const o=GS[i];
+    if(o.dust&&!o.swim){
+      const dp=(tau*2.5+i*0.31)%1;
+      if(dp<0.55) dustFX(o.sx,o.sy,dp/0.55,i);
+    }
+  }
+  /* knight sword sparks */
+  for(let k=0;k<5;k++){
+    const cp=((t/1.2)+k*0.19)%1;
+    if(cp>0.44&&cp<0.72){
+      const age=(cp-0.44)/0.28;
+      const kx=KN[k][0],ky=KN[k][1];
+      const X=PX(kx,ky)+16, Y=PY(kx,ky,DECK)-22;
+      sparkBurst(X,Y,age,100+k*7);
+    }
+  }
+  /* stream boulder foam */
+  g.globalAlpha=0.5; g.fillStyle=C.foam;
+  for(let i=0;i<BOULDERS.length;i++){
+    const b=BOULDERS[i];
+    if(b[0]<WX0||b[0]>WX1)continue;
+    for(let k=0;k<4;k++){
+      const yy=b[1]+0.6+((k*0.9+t*(92/24)*0.35)%3.6);
+      const X=PX(b[0]+Math.sin(t*3+k)*0.2,yy),Y=PY(b[0]+Math.sin(t*3+k)*0.2,yy,0);
+      g.globalAlpha=0.20+0.3*h32(i*5+k);
+      g.fillRect(X-1.5,Y-1,3.4,1.6);
+    }
+  }
+  g.globalAlpha=1;
+}
+
+/* ============================ MAIN ====================================== */
+function renderFrame(seconds){
+  const t=((seconds%24)+24)%24; loopT=t;
+  const g=ctx;
+  g.setTransform(1,0,0,1,0,0);
+  g.globalAlpha=1; g.globalCompositeOperation='source-over';
+  g.drawImage(bg,0,0);
+  g.drawImage(wbase,0,0);
+  drawWaterFX(t);
+  drawLightPools(t);
+  g.drawImage(brc,0,0);
+  buildList(t);
+  for(let i=0;i<RN;i++) drawItem(POOL[ORD[i]]);
+  drawFX(t);
+  drawLanternGlow(t);
+  out.imageSmoothingEnabled=false;
+  out.drawImage(off,0,0,640,360,0,0,1920,1080);
+}
+window.renderAt=function(seconds){ renderFrame(Number(seconds)||0); return stage; };
+
+/* ------------------------------ BOOT ----------------------------------- */
+buildBackground();
+buildWater();
+buildBridge();
+renderFrame(0);
+let _t0=performance.now();
+function tick(now){
+  renderFrame((now-_t0)/1000);
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>

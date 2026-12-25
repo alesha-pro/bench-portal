@@ -1,0 +1,19 @@
+{
+  "slug": "ling33-flash-moe-router",
+  "title": "560B MoE Cluster Router Visualizer",
+  "category": "data",
+  "model": "Ling-3.3-Flash",
+  "version": "December 2026",
+  "summary": "Interactive 8-GPU / 64-expert 560B Mixture-of-Experts token routing visualizer with glowing plasma token streams, live 8x8 thermal load heatmap, imbalance telemetry, and skew/batch controls.",
+  "description": "Single-file offline WebGL2 + Canvas engineering telemetry simulator by Ling-3.3-Flash (`Ling-3.3-flash-1225`). Visualizes expert-parallel top-K token gating across an 8-GPU interconnect cluster with live switchable Balanced, Code Skew, Zipf Hotspot, and Aux-Loss Rebalance regimes, batch size toggles (16/64/256), Top-2/Top-4 gating, all-to-all fabric matrix, and rolling entropy/imbalance sparklines.",
+  "accent": "#ff5a4d",
+  "tags": [
+    "MoE",
+    "LLM Infra",
+    "GPU Cluster",
+    "Telemetry",
+    "Interactive"
+  ],
+  "cover": "cover.png",
+  "checkpoint": "Ling-3.3-flash-1225"
+}

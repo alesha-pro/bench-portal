@@ -1,0 +1,954 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DROWNED STEEPLE</title>
+<style>
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #060a18; }
+  #stage { display: block; width: 100vw; height: 100vh; cursor: grab; }
+  #stage:active { cursor: grabbing; }
+  #hint {
+    position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%);
+    font-family: Georgia, 'Times New Roman', serif; font-size: 12px; letter-spacing: 2.5px;
+    color: rgba(215, 222, 240, 0.55); text-transform: uppercase; white-space: nowrap;
+    pointer-events: none; transition: opacity 1.6s ease; text-shadow: 0 1px 6px rgba(0,0,0,0.6);
+    z-index: 10;
+  }
+  #hint.fade { opacity: 0; }
+  #title {
+    position: fixed; left: 50%; top: 20px; transform: translateX(-50%);
+    font-family: Georgia, 'Times New Roman', serif; font-size: 15px; letter-spacing: 9px;
+    color: rgba(226, 230, 245, 0.5); text-transform: uppercase; pointer-events: none;
+    text-shadow: 0 1px 8px rgba(0,0,0,0.7); z-index: 10;
+  }
+</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<div id="title">Drowned Steeple</div>
+<div id="hint">Drag to orbit &nbsp;&middot;&nbsp; Scroll to zoom &nbsp;&middot;&nbsp; Keys 1 / 2 / 3 lighting</div>
+<script>
+"use strict";
+
+/* ============================================================
+   DROWNED STEEPLE — procedural WebGL2 diorama
+   Single-file, zero dependencies. All geometry & shading procedural.
+   ============================================================ */
+
+const canvas = document.getElementById('stage');
+const ctx2d = canvas.getContext('2d');
+const glCanvas = document.createElement('canvas');
+const gl = glCanvas.getContext('webgl2', { antialias: true, alpha: false, preserveDrawingBuffer: true });
+if (!gl) { document.body.innerHTML = '<div style="color:#aab;background:#060a18;height:100vh;display:flex;align-items:center;justify-content:center;font-family:serif">WebGL2 required</div>'; throw new Error('no webgl2'); }
+
+/* ---------------- shaders ---------------- */
+const VS = `#version 300 es
+precision highp float;
+layout(location=0) in vec3 aPos;
+layout(location=1) in vec3 aNrm;
+layout(location=2) in vec2 aUV;
+uniform mat4 uProj, uView, uModel;
+uniform mat3 uNM;
+out vec3 vW; out vec3 vN; out vec2 vUV;
+void main(){
+  vec4 w = uModel * vec4(aPos, 1.0);
+  vW = w.xyz;
+  vN = uNM * aNrm;
+  vUV = aUV;
+  gl_Position = uProj * uView * w;
+}`;
+
+const FS = `#version 300 es
+precision highp float;
+in vec3 vW; in vec3 vN; in vec2 vUV;
+out vec4 outColor;
+
+uniform vec3 uCam, uLantern, uMoonDir;
+uniform float uTime, uStorm, uLightning, uLanternI;
+uniform vec3 uFog;
+
+float hash12(vec2 p){
+  vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.x + p3.y) * p3.z);
+}
+float vnoise(vec2 p){
+  vec2 i = floor(p), f = fract(p);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  float a = hash12(i);
+  float b = hash12(i + vec2(1.0, 0.0));
+  float c = hash12(i + vec2(0.0, 1.0));
+  float d = hash12(i + vec2(1.0, 1.0));
+  return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+}
+float fbm(vec2 p){
+  float v = 0.0, a = 0.5;
+  for(int i = 0; i < 4; i++){ v += a * vnoise(p); p = p * 2.13 + 17.7; a *= 0.5; }
+  return v;
+}
+vec3 aces(vec3 x){
+  return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
+}
+float rainDrop(vec2 st, float t){
+  float y = fract(st.y + t);
+  float x = fract(st.x);
+  float d = length((vec2(x, y) - vec2(0.5, 0.85)) * vec2(1.6, 1.0));
+  return smoothstep(0.09, 0.0, d);
+}
+
+void main(){
+  vec3 N = normalize(vN);
+  vec3 V = normalize(uCam - vW);
+  vec3 albedo = vec3(0.42);
+  float rough = 0.85;
+  float metal = 0.0;
+  float glow = 0.0;
+  vec3 emis = vec3(0.0);
+
+  if(vN.y > 0.9){
+    /* ---------- water ---------- */
+    vec2 p = vW.xz;
+    float t = uTime;
+    float amp = mix(0.10, 0.42, uStorm);
+    float e = 0.22;
+    vec2 drift = vec2(t * 0.35, t * 0.22) * (1.0 + uStorm * 2.0);
+    float h  = sin(p.x * 0.55 + t * 0.9) * 0.5 + sin(p.y * 0.48 - t * 0.7) * 0.5
+             + fbm(p * 0.5 + drift) * 1.4 + fbm(p * 1.7 - drift * 1.6) * 0.5;
+    float hx = sin((p.x + e) * 0.55 + t * 0.9) * 0.5 + sin(p.y * 0.48 - t * 0.7) * 0.5
+             + fbm((p + vec2(e, 0.0)) * 0.5 + drift) * 1.4 + fbm((p + vec2(e, 0.0)) * 1.7 - drift * 1.6) * 0.5;
+    float hz = sin(p.x * 0.55 + t * 0.9) * 0.5 + sin((p.y + e) * 0.48 - t * 0.7) * 0.5
+             + fbm((p + vec2(0.0, e)) * 0.5 + drift) * 1.4 + fbm((p + vec2(0.0, e)) * 1.7 - drift * 1.6) * 0.5;
+    vec3 Nw = normalize(vec3(-(hx - h) / e * amp, 1.0, -(hz - h) / e * amp));
+    N = Nw;
+
+    float fres = pow(1.0 - max(dot(N, V), 0.0), 3.0);
+    fres = mix(0.06, 1.0, fres);
+
+    vec3 R = reflect(-V, N);
+    float skyT = clamp(R.y * 0.5 + 0.5, 0.0, 1.0);
+    vec3 skyLo = vec3(0.10, 0.13, 0.24);
+    vec3 skyHi = vec3(0.015, 0.02, 0.055);
+    vec3 refl = mix(skyLo, skyHi, pow(skyT, 0.6));
+
+    // moon glint
+    vec3 H = normalize(uMoonDir + V);
+    float spec = pow(max(dot(N, H), 0.0), mix(220.0, 60.0, uStorm));
+    refl += vec3(0.55, 0.65, 0.95) * spec * mix(1.4, 0.5, uStorm);
+
+    // lantern golden streak
+    vec3 Ld = uLantern - vW;
+    float ld = length(Ld);
+    vec3 L = Ld / max(ld, 0.001);
+    vec3 Hl = normalize(L + V);
+    float streak = pow(max(dot(N, Hl), 0.0), 90.0);
+    float att = uLanternI / (1.0 + ld * ld * 0.045);
+    refl += vec3(1.0, 0.62, 0.24) * streak * att * 2.6;
+    // broad warm shimmer path
+    float path = pow(max(dot(normalize(vec3(L.x, 0.0, L.z)), normalize(vec3(V.x, 0.0, V.z))) * 0.5 + 0.5, 0.0), 6.0);
+    refl += vec3(0.9, 0.5, 0.18) * path * att * 0.35;
+
+    // lightning flash on water
+    refl += vec3(0.55, 0.65, 1.0) * uLightning * (0.25 + spec * 1.5);
+
+    vec3 deep = vec3(0.012, 0.022, 0.05);
+    vec3 col = mix(deep, refl, fres);
+    // subtle depth darkening near tower
+    float r = length(vW.xz);
+    col *= mix(0.75, 1.0, smoothstep(1.0, 7.0, r));
+    // rain dimple sparkle
+    float rd = rainDrop(p * 1.4 + vec2(0.0, t * 2.0), t * 3.0);
+    col += vec3(0.5, 0.6, 0.8) * rd * uStorm * 0.25 * fres;
+
+    float fogF = 1.0 - exp(-length(uCam - vW) * 0.012);
+    col = mix(col, uFog, fogF * 0.85);
+    outColor = vec4(aces(col), 1.0);
+    return;
+  }
+
+  /* ---------- stone / iron / wood ---------- */
+  float n = fbm(vW.xz * 1.4 + vW.y * 0.9);
+  float n2 = fbm(vW.xy * 3.1 + vW.z * 2.0);
+  vec3 stone = mix(vec3(0.30, 0.31, 0.36), vec3(0.44, 0.45, 0.50), n);
+  stone *= 0.8 + 0.4 * n2;
+
+  // wet darkening near waterline
+  float wet = smoothstep(3.2, 0.0, vW.y);
+  stone = mix(stone, stone * 0.35, wet * 0.85);
+  rough = mix(0.9, 0.35, wet);
+
+  // moss on upward faces & ledges
+  float mossN = fbm(vW.xz * 2.3 + vW.y * 1.7);
+  float moss = smoothstep(0.55, 0.8, mossN) * smoothstep(0.2, 0.8, N.y + 0.3);
+  stone = mix(stone, vec3(0.16, 0.26, 0.13), moss * 0.7);
+
+  albedo = stone;
+
+  // lantern glass glow
+  if(glow > 0.5){ }
+  if(vUV.x > 900.0){ } // (unused guard)
+
+  // emissive lantern glass identified by albedo tag via vUV hack: use world pos near lantern
+  float dL = length(vW - uLantern);
+  if(dL < 0.62 && vW.y > uLantern.y - 0.45 && vW.y < uLantern.y + 0.45){
+    // glass panes: bright warm
+    float pane = step(0.25, abs(N.x)) + step(0.25, abs(N.z));
+    if(pane > 0.5){
+      vec3 g = vec3(1.0, 0.62, 0.22) * (2.2 + 0.5 * sin(uTime * 7.0 + vW.y * 20.0)) * uLanternI;
+      outColor = vec4(aces(g), 1.0);
+      return;
+    }
+  }
+
+  // lighting
+  vec3 acc = vec3(0.0);
+
+  // moon / sky key
+  vec3 Hm = normalize(uMoonDir + V);
+  float diffM = max(dot(N, uMoonDir), 0.0);
+  float specM = pow(max(dot(N, Hm), 0.0), mix(8.0, 60.0, 1.0 - rough)) * (1.0 - rough) * 0.6;
+  acc += (vec3(0.30, 0.38, 0.62) * diffM + vec3(0.5, 0.6, 0.9) * specM) * mix(1.0, 0.55, uStorm);
+
+  // sky ambient (hemisphere)
+  float hemi = N.y * 0.5 + 0.5;
+  acc += mix(vec3(0.05, 0.06, 0.11), vec3(0.14, 0.17, 0.28), hemi) * mix(1.0, 0.7, uStorm);
+
+  // lantern point light
+  vec3 Ld = uLantern - vW;
+  float ld = length(Ld);
+  vec3 L = Ld / max(ld, 0.001);
+  float att = uLanternI / (1.0 + ld * ld * 0.09);
+  float diffL = max(dot(N, L), 0.0);
+  vec3 Hl = normalize(L + V);
+  float specL = pow(max(dot(N, Hl), 0.0), mix(10.0, 70.0, 1.0 - rough)) * (1.0 - rough * 0.7);
+  // wrap for wet stone
+  diffL = diffL * 0.85 + 0.15;
+  acc += (vec3(1.0, 0.58, 0.22) * diffL + vec3(1.0, 0.72, 0.4) * specL * 1.4) * att * 2.4;
+
+  // lightning
+  acc += vec3(0.5, 0.6, 1.0) * uLightning * (0.3 + 0.7 * max(dot(N, uMoonDir), 0.0));
+
+  vec3 col = albedo * acc;
+
+  // fog
+  float dist = length(uCam - vW);
+  float fogF = 1.0 - exp(-dist * 0.014);
+  col = mix(col, uFog * (0.8 + 0.4 * uLightning), fogF);
+
+  outColor = vec4(aces(col), 1.0);
+}`;
+
+const PS_VS = `#version 300 es
+precision highp float;
+layout(location=0) in vec3 aPos;
+layout(location=1) in vec3 aData; // x: size, y: phase, z: kind
+uniform mat4 uProj, uView;
+uniform float uTime, uStorm;
+uniform vec3 uCam;
+out float vKind; out float vFade; out float vPhase;
+
+float hash11(float p){ return fract(sin(p * 127.1) * 43758.5453); }
+
+void main(){
+  float kind = aData.z;
+  vec3 p = aPos;
+  float size = aData.x;
+  float ph = aData.y;
+  vPhase = ph;
+  vKind = kind;
+  float t = uTime;
+
+  if(kind < 0.5){
+    /* rain: fall from sky, wrap */
+    float speed = mix(9.0, 22.0, uStorm);
+    float y = mod(p.y - t * speed - ph * 40.0, 34.0);
+    p.y = y + 0.2;
+    // wind sway
+    p.x += sin(t * 0.7 + ph * 6.28) * (0.3 + uStorm * 1.6) + uStorm * 2.0;
+    p.z += cos(t * 0.5 + ph * 6.28) * (0.3 + uStorm * 1.2);
+    vFade = smoothstep(0.0, 1.5, y) * smoothstep(34.0, 30.0, y);
+    vFade *= mix(0.35, 1.0, uStorm);
+    size = mix(0.05, 0.09, uStorm);
+  } else if(kind < 1.5){
+    /* fireflies: drift around tower */
+    float a = ph * 6.2831 + t * (0.12 + 0.1 * hash11(ph * 9.0));
+    float r = 3.2 + 2.4 * hash11(ph * 5.0) + sin(t * 0.4 + ph * 12.0) * 0.6;
+    p.x = cos(a) * r;
+    p.z = sin(a) * r;
+    p.y = 0.6 + 4.5 * hash11(ph * 3.0) + sin(t * 0.8 + ph * 20.0) * 0.5;
+    float blink = 0.5 + 0.5 * sin(t * (1.5 + hash11(ph) * 2.0) + ph * 40.0);
+    vFade = smoothstep(0.25, 0.75, blink) * mix(1.0, 0.15, uStorm);
+    size = 0.07;
+  } else {
+    /* mist billboards near waterline */
+    float a = ph * 6.2831 + t * 0.03;
+    float r = 4.0 + 9.0 * hash11(ph * 7.0);
+    p.x = cos(a) * r;
+    p.z = sin(a) * r;
+    p.y = 0.25 + 0.7 * hash11(ph * 11.0) + sin(t * 0.3 + ph * 9.0) * 0.15;
+    vFade = 0.16 * mix(1.0, 0.55, uStorm);
+    size = 3.5 + 3.0 * hash11(ph * 13.0);
+  }
+
+  vec4 mv = uView * vec4(p, 1.0);
+  gl_Position = uProj * mv;
+  float ps = size * 320.0 / max(-mv.z, 0.1);
+  gl_PointSize = clamp(ps, 1.0, 220.0);
+}`;
+
+const PS_FS = `#version 300 es
+precision highp float;
+in float vKind; in float vFade; in float vPhase;
+uniform float uTime, uStorm, uLightning;
+out vec4 outColor;
+void main(){
+  vec2 c = gl_PointCoord * 2.0 - 1.0;
+  float d = dot(c, c);
+  if(d > 1.0) discard;
+  vec3 col;
+  float a;
+  if(vKind < 0.5){
+    /* rain streak: thin vertical */
+    float streak = smoothstep(1.0, 0.0, abs(c.x) * 3.2) * smoothstep(1.0, 0.2, abs(c.y));
+    a = streak * vFade * 0.55;
+    col = mix(vec3(0.65, 0.75, 0.95), vec3(0.8, 0.85, 1.0), uStorm);
+    col += vec3(0.4, 0.5, 0.9) * uLightning;
+  } else if(vKind < 1.5){
+    /* firefly: soft golden dot with halo */
+    float core = smoothstep(0.35, 0.0, d);
+    float halo = smoothstep(1.0, 0.0, d) * 0.35;
+    a = (core + halo) * vFade;
+    col = vec3(1.0, 0.78, 0.32) * (1.5 + core * 1.5);
+  } else {
+    /* mist: very soft blob */
+    float m = smoothstep(1.0, 0.0, d);
+    m = m * m;
+    a = m * vFade;
+    col = vec3(0.45, 0.52, 0.68) * (0.8 + 0.4 * uLightning);
+  }
+  outColor = vec4(col * a, a);
+}`;
+
+/* ---------------- compile helpers ---------------- */
+function makeProgram(vsSrc, fsSrc){
+  function sh(type, src){
+    const s = gl.createShader(type);
+    gl.shaderSource(s, src); gl.compileShader(s);
+    if(!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s) + '\n' + src);
+    return s;
+  }
+  const p = gl.createProgram();
+  gl.attachShader(p, sh(gl.VERTEX_SHADER, vsSrc));
+  gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fsSrc));
+  gl.linkProgram(p);
+  if(!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+  return p;
+}
+const progMesh = makeProgram(VS, FS);
+const progPts  = makeProgram(PS_VS, PS_FS);
+
+const U = {};
+['uProj','uView','uModel','uNM','uCam','uLantern','uMoonDir','uTime','uStorm','uLightning','uLanternI','uFog'].forEach(n => U[n] = gl.getUniformLocation(progMesh, n));
+const UP = {};
+['uProj','uView','uTime','uStorm','uCam','uLightning'].forEach(n => UP[n] = gl.getUniformLocation(progPts, n));
+
+/* ---------------- mesh builder ---------------- */
+function builder(){
+  const pos = [], nrm = [], uv = [], idx = [];
+  return {
+    pos, nrm, uv, idx,
+    quad(a, b, c, d, n, uvs){
+      const base = pos.length / 3;
+      const vs = [a, b, c, d];
+      for(let i = 0; i < 4; i++){
+        pos.push(vs[i][0], vs[i][1], vs[i][2]);
+        nrm.push(n[0], n[1], n[2]);
+        const u = uvs ? uvs[i] : [i === 1 || i === 2 ? 1 : 0, i >= 2 ? 1 : 0];
+        uv.push(u[0], u[1]);
+      }
+      idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    },
+    tri(a, b, c, n){
+      const base = pos.length / 3;
+      [a, b, c].forEach(v => { pos.push(v[0], v[1], v[2]); nrm.push(n[0], n[1], n[2]); uv.push(0, 0); });
+      idx.push(base, base + 1, base + 2);
+    },
+    box(cx, cy, cz, sx, sy, sz){
+      const x0 = cx - sx / 2, x1 = cx + sx / 2;
+      const y0 = cy - sy / 2, y1 = cy + sy / 2;
+      const z0 = cz - sz / 2, z1 = cz + sz / 2;
+      this.quad([x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1],[0,0,1]);
+      this.quad([x1,y0,z0],[x0,y0,z0],[x0,y1,z0],[x1,y1,z0],[0,0,-1]);
+      this.quad([x1,y0,z1],[x1,y0,z0],[x1,y1,z0],[x1,y1,z1],[1,0,0]);
+      this.quad([x0,y0,z0],[x0,y0,z1],[x0,y1,z1],[x0,y1,z0],[-1,0,0]);
+      this.quad([x0,y1,z1],[x1,y1,z1],[x1,y1,z0],[x0,y1,z0],[0,1,0]);
+      this.quad([x0,y0,z0],[x1,y0,z0],[x1,y0,z1],[x0,y0,z1],[0,-1,0]);
+    },
+    /* tapered box (frustum), for spire & buttress caps */
+    taper(cx, y0, cz, hw0, hd0, y1, hw1, hd1){
+      const a = [cx-hw0,y0,cz+hd0], b = [cx+hw0,y0,cz+hd0], c = [cx+hw0,y0,cz-hd0], d = [cx-hw0,y0,cz-hd0];
+      const e = [cx-hw1,y1,cz+hd1], f = [cx+hw1,y1,cz+hd1], g = [cx+hw1,y1,cz-hd1], h = [cx-hw1,y1,cz-hd1];
+      const nf = [0, (hw0-hw1), (hd0-hd1)];
+      const nl = Math.hypot(nf[0], nf[1], nf[2]) || 1;
+      const n = [nf[0]/nl, nf[1]/nl, nf[2]/nl];
+      this.quad(a,b,f,e,[0,0,1]);
+      this.quad(b,c,g,f,[1,0,0]);
+      this.quad(c,d,h,g,[0,0,-1]);
+      this.quad(d,a,e,h,[-1,0,0]);
+      this.quad(e,f,g,h,[0,1,0]);
+    },
+    /* cylinder along Y */
+    cyl(cx, y0, cz, r0, y1, r1, seg){
+      seg = seg || 10;
+      for(let i = 0; i < seg; i++){
+        const a0 = i / seg * Math.PI * 2, a1 = (i + 1) / seg * Math.PI * 2;
+        const c0 = Math.cos(a0), s0 = Math.sin(a0), c1 = Math.cos(a1), s1 = Math.sin(a1);
+        const p0 = [cx + c0 * r0, y0, cz + s0 * r0];
+        const p1 = [cx + c1 * r0, y0, cz + s1 * r0];
+        const p2 = [cx + c1 * r1, y1, cz + s1 * r1];
+        const p3 = [cx + c0 * r1, y1, cz + s0 * r1];
+        const nm = [Math.cos((a0+a1)/2), 0.15, Math.sin((a0+a1)/2)];
+        this.quad(p0, p1, p2, p3, nm);
+      }
+    },
+    /* pointed arch wall panel: rectangular slab with lancet arch hole, facing +Z, centered x, from y0..y1 */
+    archPanel(cx, y0, cz, w, h, aw, ah, thick){
+      // outer frame built from 4 boxes + arch ring of wedges
+      const side = (w - aw) / 2;
+      this.box(cx - aw/2 - side/2, y0 + h/2, cz, side, h, thick);
+      this.box(cx + aw/2 + side/2, y0 + h/2, cz, side, h, thick);
+      this.box(cx, y0 + h - (h - ah)/2, cz, aw, h - ah, thick); // top spandrel above arch spring
+      // arch: two-centered pointed arch approximated by ring of quads
+      const springY = y0 + ah - aw * 0.72;
+      const segs = 10;
+      const r = aw * 0.62;
+      for(let i = 0; i < segs; i++){
+        const t0 = i / segs, t1 = (i + 1) / segs;
+        // left arc from spring to apex
+        const a0 = Math.PI * (1.0 - t0 * 0.5) * 0.98 + 0.02;
+        const a1 = Math.PI * (1.0 - t1 * 0.5) * 0.98 + 0.02;
+        const cxL = cx - aw * 0.18, cxR = cx + aw * 0.18;
+        const pIn0 = [cxL + Math.cos(a0) * (aw * 0.5), springY + Math.sin(a0) * r, cz];
+        const pIn1 = [cxL + Math.cos(a1) * (aw * 0.5), springY + Math.sin(a1) * r, cz];
+        const pOut0 = [cxL + Math.cos(a0) * (aw * 0.5 + 0.22), springY + Math.sin(a0) * (r + 0.22), cz];
+        const pOut1 = [cxL + Math.cos(a1) * (aw * 0.5 + 0.22), springY + Math.sin(a1) * (r + 0.22), cz];
+        const zf = cz + thick / 2, zb = cz - thick / 2;
+        // front & back ring faces
+        this.quad([pIn0[0],pIn0[1],zf],[pIn1[0],pIn1[1],zf],[pOut1[0],pOut1[1],zf],[pOut0[0],pOut0[1],zf],[0,0,1]);
+        this.quad([pOut0[0],pOut0[1],zb],[pOut1[0],pOut1[1],zb],[pIn1[0],pIn1[1],zb],[pIn0[0],pIn0[1],zb],[0,0,-1]);
+        // inner & outer reveal
+        this.quad([pIn1[0],pIn1[1],zb],[pIn0[0],pIn0[1],zb],[pIn0[0],pIn0[1],zf],[pIn1[0],pIn1[1],zf],[0,0,1]);
+        this.quad([pOut0[0],pOut0[1],zb],[pOut1[0],pOut1[1],zb],[pOut1[0],pOut1[1],zf],[pOut0[0],pOut0[1],zf],[0,0,1]);
+        // mirror right side
+        const qIn0 = [2*cx - pIn0[0], pIn0[1], zf], qIn1 = [2*cx - pIn1[0], pIn1[1], zf];
+        const qOut0 = [2*cx - pOut0[0], pOut0[1], zf], qOut1 = [2*cx - pOut1[0], pOut1[1], zf];
+        this.quad([qIn1[0],qIn1[1],zf],[qIn0[0],qIn0[1],zf],[qOut0[0],qOut0[1],zf],[qOut1[0],qOut1[1],zf],[0,0,1]);
+        this.quad([qOut1[0],qOut1[1],zb],[qOut0[0],qOut0[1],zb],[qIn0[0],qIn0[1],zb],[qIn1[0],qIn1[1],zb],[0,0,-1]);
+        this.quad([qIn0[0],qIn0[1],zb],[qIn1[0],qIn1[1],zb],[qIn1[0],qIn1[1],zf],[qIn0[0],qIn0[1],zf],[0,0,1]);
+        this.quad([qOut1[0],qOut1[1],zb],[qOut0[0],qOut0[1],zb],[qOut0[0],qOut0[1],zf],[qOut1[0],qOut1[1],zf],[0,0,1]);
+      }
+      // jamb columns below spring
+      this.box(cx - aw/2 - 0.11, (y0 + springY)/2, cz, 0.22, springY - y0, thick * 1.15);
+      this.box(cx + aw/2 + 0.11, (y0 + springY)/2, cz, 0.22, springY - y0, thick * 1.15);
+    },
+    upload(){
+      const vao = gl.createVertexArray();
+      gl.bindVertexArray(vao);
+      function buf(loc, arr, size){
+        const b = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, b);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(arr), gl.STATIC_DRAW);
+        gl.enableVertexAttribArray(loc);
+        gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 0, 0);
+      }
+      buf(0, pos, 3); buf(1, nrm, 3); buf(2, uv, 2);
+      const ib = gl.createBuffer();
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(idx), gl.STATIC_DRAW);
+      gl.bindVertexArray(null);
+      return { vao, count: idx.length };
+    }
+  };
+}
+
+/* ---------------- build the diorama ---------------- */
+const B = builder();
+
+// Water plane (normal up)
+B.quad([-60, 0, -60], [60, 0, -60], [60, 0, 60], [-60, 0, 60], [0, 1, 0],
+       [[0,0],[1,0],[1,1],[0,1]]);
+
+// ---- Tower base platform (submerged steps) ----
+B.box(0, -0.35, 0, 7.4, 0.7, 7.4);
+B.box(0, 0.18, 0, 6.4, 0.5, 6.4);
+B.box(0, 0.62, 0, 5.5, 0.45, 5.5);
+
+// ---- Main tower shaft ----
+const shaftY0 = 0.85, shaftY1 = 8.2;
+B.box(0, (shaftY0 + shaftY1) / 2, 0, 3.6, shaftY1 - shaftY0, 3.6);
+
+// corner pilasters
+[[-1.8,-1.8],[1.8,-1.8],[1.8,1.8],[-1.8,1.8]].forEach(c => {
+  B.box(c[0], (shaftY0 + shaftY1) / 2, c[1], 0.55, shaftY1 - shaftY0 + 0.2, 0.55);
+});
+
+// string courses (ledges)
+[3.1, 5.4, 7.9].forEach(y => {
+  B.box(0, y, 0, 4.0, 0.22, 4.0);
+});
+
+// lancet windows on each face (two tiers)
+function faceWindows(rotY){
+  // build in local frame then rotate manually
+  const cs = Math.cos(rotY), sn = Math.sin(rotY);
+  function T(x, y, z){ return [x * cs + z * sn, y, -x * sn + z * cs]; }
+  // we approximate by placing thin arch panels slightly proud of the wall
+  const faces = [0, 1, 2, 3];
+}
+// Simpler: place arch panels on 4 faces using explicit transforms via helper
+function addArchOnFace(angle, yBase, w, h, aw, ah){
+  // angle 0 = +Z face, then rotate around Y
+  const cs = Math.cos(angle), sn = Math.sin(angle);
+  const dist = 1.83;
+  const cx = sn * dist, cz = cs * dist;
+  // Build panel in local coords then transform: we construct into temp builder and merge with rotation.
+  const tmp = builder();
+  tmp.archPanel(0, yBase, 0, w, h, aw, ah, 0.28);
+  // transform & append
+  const base = B.pos.length / 3;
+  for(let i = 0; i < tmp.pos.length; i += 3){
+    const x = tmp.pos[i], y = tmp.pos[i+1], z = tmp.pos[i+2];
+    B.pos.push(x * cs + z * sn + cx, y, -x * sn + z * cs + cz);
+    const nx = tmp.nrm[i], ny = tmp.nrm[i+1], nz = tmp.nrm[i+2];
+    B.nrm.push(nx * cs + nz * sn, ny, -nx * sn + nz * cs);
+    B.uv.push(tmp.uv[(i/3)*2], tmp.uv[(i/3)*2+1]);
+  }
+  for(let i = 0; i < tmp.idx.length; i++) B.idx.push(tmp.idx[i] + base);
+}
+[0, Math.PI/2, Math.PI, -Math.PI/2].forEach(a => {
+  addArchOnFace(a, 3.5, 1.7, 2.6, 0.85, 2.1);
+  addArchOnFace(a, 6.1, 1.4, 2.0, 0.7, 1.6);
+});
+
+// ---- Belfry (open lantern stage) ----
+const belfY0 = 8.4, belfY1 = 11.4;
+// corner columns
+[[-1.55,-1.55],[1.55,-1.55],[1.55,1.55],[-1.55,1.55]].forEach(c => {
+  B.cyl(c[0], belfY0, c[1], 0.26, belfY1, 0.22, 8);
+  B.box(c[0], belfY0 + 0.1, c[1], 0.7, 0.25, 0.7);
+  B.box(c[0], belfY1 - 0.1, c[1], 0.7, 0.25, 0.7);
+});
+// belfry floor & ceiling slabs
+B.box(0, belfY0 + 0.05, 0, 3.7, 0.22, 3.7);
+B.box(0, belfY1, 0, 4.1, 0.3, 4.1);
+// low parapet walls between columns (half height, with arch cutouts suggested by pillars)
+function parapet(angle){
+  const cs = Math.cos(angle), sn = Math.sin(angle);
+  const dist = 1.55;
+  const cx = sn * dist, cz = cs * dist;
+  // two short wall stubs leaving central opening
+  const tmp = builder();
+  tmp.box(-1.05, 0.55, 0, 0.85, 1.0, 0.24);
+  tmp.box( 1.05, 0.55, 0, 0.85, 1.0, 0.24);
+  tmp.box(0, 1.15, 0, 3.0, 0.22, 0.26); // lintel
+  const base = B.pos.length / 3;
+  for(let i = 0; i < tmp.pos.length; i += 3){
+    const x = tmp.pos[i], y = tmp.pos[i+1], z = tmp.pos[i+2];
+    B.pos.push(x * cs + z * sn + cx, y + belfY0 + 0.15, -x * sn + z * cs + cz);
+    const nx = tmp.nrm[i], ny = tmp.nrm[i+1], nz = tmp.nrm[i+2];
+    B.nrm.push(nx * cs + nz * sn, ny, -nx * sn + nz * cs);
+    B.uv.push(tmp.uv[(i/3)*2], tmp.uv[(i/3)*2+1]);
+  }
+  for(let i = 0; i < tmp.idx.length; i++) B.idx.push(tmp.idx[i] + base);
+}
+[0, Math.PI/2, Math.PI, -Math.PI/2].forEach(parapet);
+
+// ---- Spire ----
+const spireY0 = belfY1 + 0.15;
+B.taper(0, spireY0, 0, 2.15, 2.15, spireY0 + 0.5, 1.85, 1.85); // broach
+B.taper(0, spireY0 + 0.5, 0, 1.85, 1.85, spireY0 + 4.6, 0.06, 0.06); // steep spire
+// spire ribs
+for(let i = 0; i < 4; i++){
+  const a = i * Math.PI / 2 + Math.PI / 4;
+  const cs = Math.cos(a), sn = Math.sin(a);
+  // thin rib as tapered box along the slope
+  const tmp = builder();
+  tmp.box(0, 0, 0, 0.12, 4.2, 0.12);
+  const base = B.pos.length / 3;
+  for(let j = 0; j < tmp.pos.length; j += 3){
+    const lx = tmp.pos[j], ly = tmp.pos[j+1], lz = tmp.pos[j+2];
+    // map ly in [-2.1,2.1] to slope
+    const t = (ly + 2.1) / 4.2;
+    const hw = 1.85 * (1.0 - t) + 0.05;
+    const x = cs * hw * 0.98, z = sn * hw * 0.98;
+    B.pos.push(x, spireY0 + 0.6 + t * 3.9, z);
+    B.nrm.push(cs, 0.3, sn);
+    B.uv.push(0, 0);
+  }
+  for(let j = 0; j < tmp.idx.length; j++) B.idx.push(tmp.idx[j] + base);
+}
+// finial cross
+B.cyl(0, spireY0 + 4.6, 0, 0.05, spireY0 + 5.25, 0.05, 6);
+B.box(0, spireY0 + 5.0, 0, 0.5, 0.07, 0.07);
+
+// ---- Buttresses (4 faces, stepped) ----
+function buttress(angle){
+  const cs = Math.cos(angle), sn = Math.sin(angle);
+  const tmp = builder();
+  tmp.box(0, 2.4, 0.55, 0.9, 3.4, 1.3);
+  tmp.box(0, 4.6, 0.35, 0.8, 1.6, 0.9);
+  tmp.taper(0, 5.4, 0.35, 0.4, 0.45, 6.1, 0.05, 0.05);
+  const base = B.pos.length / 3;
+  for(let i = 0; i < tmp.pos.length; i += 3){
+    const x = tmp.pos[i], y = tmp.pos[i+1], z = tmp.pos[i+2];
+    const d = 1.8;
+    B.pos.push(x * cs + z * sn + sn * d, y, -x * sn + z * cs + cs * d);
+    const nx = tmp.nrm[i], ny = tmp.nrm[i+1], nz = tmp.nrm[i+2];
+    B.nrm.push(nx * cs + nz * sn, ny, -nx * sn + nz * cs);
+    B.uv.push(0, 0);
+  }
+  for(let i = 0; i < tmp.idx.length; i++) B.idx.push(tmp.idx[i] + base);
+}
+[Math.PI/4, Math.PI*3/4, Math.PI*5/4, Math.PI*7/4].forEach(buttress);
+
+// ---- Door on +Z face ----
+addArchOnFace(0, 0.85, 2.0, 2.4, 1.0, 1.9);
+// dark door slab inside
+B.box(0, 1.75, 1.72, 0.95, 1.8, 0.1);
+
+// ---- Wrought-iron lantern (hangs in belfry) ----
+// chain
+B.cyl(0, belfY1 - 0.05, 0, 0.025, 10.35, 0.025, 5);
+// lantern top ring & cap
+B.cyl(0, 10.35, 0, 0.05, 10.28, 0.05, 6);
+B.taper(0, 10.05, 0, 0.34, 0.34, 10.3, 0.08, 0.08);
+// lantern body: 4 glass panes + iron frame
+B.box(0, 9.78, 0, 0.5, 0.55, 0.5); // glass core (tagged by position in shader)
+[[-0.27,-0.27],[0.27,-0.27],[0.27,0.27],[-0.27,0.27]].forEach(c => {
+  B.box(c[0], 9.78, c[1], 0.05, 0.62, 0.05);
+});
+B.box(0, 9.45, 0, 0.62, 0.08, 0.62); // base
+B.cyl(0, 9.37, 0, 0.06, 9.3, 0.02, 6); // finial drop
+
+const towerMesh = B.upload();
+
+/* ---------------- particles ---------------- */
+function makeParticles(){
+  const N = 2600;
+  const data = new Float32Array(N * 6);
+  let s = 12345;
+  function rnd(){ s = (s * 16807) % 2147483647; return s / 2147483647; }
+  for(let i = 0; i < N; i++){
+    const o = i * 6;
+    if(i < 1500){
+      // rain
+      data[o]   = (rnd() - 0.5) * 44;
+      data[o+1] = rnd() * 34;
+      data[o+2] = (rnd() - 0.5) * 44;
+      data[o+3] = 1.0;
+      data[o+4] = rnd();
+      data[o+5] = 0.0;
+    } else if(i < 1900){
+      // fireflies
+      data[o] = 0; data[o+1] = 0; data[o+2] = 0;
+      data[o+3] = 1.0; data[o+4] = rnd(); data[o+5] = 1.0;
+    } else {
+      // mist
+      data[o] = 0; data[o+1] = 0; data[o+2] = 0;
+      data[o+3] = 1.0; data[o+4] = rnd(); data[o+5] = 2.0;
+    }
+  }
+  const vao = gl.createVertexArray();
+  gl.bindVertexArray(vao);
+  const b = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, b);
+  gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0);
+  gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 24, 0);
+  gl.enableVertexAttribArray(1);
+  gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 24, 12);
+  gl.bindVertexArray(null);
+  return { vao, count: N };
+}
+const particles = makeParticles();
+
+/* ---------------- math helpers ---------------- */
+function mat4Perspective(fov, aspect, near, far){
+  const f = 1 / Math.tan(fov / 2), nf = 1 / (near - far);
+  return new Float32Array([
+    f/aspect,0,0,0, 0,f,0,0, 0,0,(far+near)*nf,-1, 0,0,2*far*near*nf,0
+  ]);
+}
+function mat4LookAt(eye, ctr, up){
+  let zx = eye[0]-ctr[0], zy = eye[1]-ctr[1], zz = eye[2]-ctr[2];
+  let l = 1/Math.hypot(zx,zy,zz); zx*=l; zy*=l; zz*=l;
+  let xx = up[1]*zz - up[2]*zy, xy = up[2]*zx - up[0]*zz, xz = up[0]*zy - up[1]*zx;
+  l = 1/(Math.hypot(xx,xy,xz)||1); xx*=l; xy*=l; xz*=l;
+  const yx = zy*xz - zz*xy, yy = zz*xx - zx*xz, yz = zx*xy - zy*xx;
+  return new Float32Array([
+    xx,yx,zx,0, xy,yy,zy,0, xz,yz,zz,0,
+    -(xx*eye[0]+xy*eye[1]+xz*eye[2]),
+    -(yx*eye[0]+yy*eye[1]+yz*eye[2]),
+    -(zx*eye[0]+zy*eye[1]+zz*eye[2]), 1
+  ]);
+}
+function mat3FromMat4(m){
+  return new Float32Array([m[0],m[1],m[2], m[4],m[5],m[6], m[8],m[9],m[10]]);
+}
+function mat4Mul(a, b){
+  const o = new Float32Array(16);
+  for(let i = 0; i < 4; i++) for(let j = 0; j < 4; j++){
+    o[j*4+i] = a[i]*b[j*4] + a[4+i]*b[j*4+1] + a[8+i]*b[j*4+2] + a[12+i]*b[j*4+3];
+  }
+  return o;
+}
+function mat4RotY(a){
+  const c = Math.cos(a), s = Math.sin(a);
+  return new Float32Array([c,0,-s,0, 0,1,0,0, s,0,c,0, 0,0,0,1]);
+}
+function mat4Trans(x,y,z){
+  return new Float32Array([1,0,0,0, 0,1,0,0, 0,0,1,0, x,y,z,1]);
+}
+function mat4Scale(x,y,z){
+  return new Float32Array([x,0,0,0, 0,y,0,0, 0,0,z,0, 0,0,0,1]);
+}
+
+/* ---------------- state & interaction ---------------- */
+let W = 1, H = 1;
+function resize(){
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  W = Math.max(1, Math.floor(canvas.clientWidth * dpr));
+  H = Math.max(1, Math.floor(canvas.clientHeight * dpr));
+  if(canvas.width !== W || canvas.height !== H){
+    canvas.width = W; canvas.height = H;
+    glCanvas.width = W; glCanvas.height = H;
+  }
+}
+window.addEventListener('resize', resize);
+resize();
+
+let userYaw = 0, userPitch = 0, userZoom = 1;
+let dragging = false, lastX = 0, lastY = 0;
+let autoOrbitResume = 0; // time when auto orbit resumes
+let lockedStorm = -1;    // -1 = auto cycle
+
+canvas.addEventListener('pointerdown', e => {
+  dragging = true; lastX = e.clientX; lastY = e.clientY;
+  canvas.setPointerCapture(e.pointerId);
+});
+canvas.addEventListener('pointermove', e => {
+  if(!dragging) return;
+  userYaw   += (e.clientX - lastX) * 0.005;
+  userPitch += (e.clientY - lastY) * 0.003;
+  userPitch = Math.max(-0.25, Math.min(0.55, userPitch));
+  lastX = e.clientX; lastY = e.clientY;
+  autoOrbitResume = performance.now() / 1000 + 3.0;
+});
+canvas.addEventListener('pointerup', e => { dragging = false; });
+canvas.addEventListener('wheel', e => {
+  e.preventDefault();
+  userZoom *= (1 + Math.sign(e.deltaY) * 0.08);
+  userZoom = Math.max(0.55, Math.min(2.2, userZoom));
+  autoOrbitResume = performance.now() / 1000 + 3.0;
+}, { passive: false });
+
+window.addEventListener('keydown', e => {
+  if(e.key === '1'){ lockedStorm = 0; }
+  else if(e.key === '2'){ lockedStorm = 1; }
+  else if(e.key === '3'){ lockedStorm = 2; }
+});
+
+const hint = document.getElementById('hint');
+setTimeout(() => hint.classList.add('fade'), 4000);
+let driven = false;
+
+/* ---------------- storm / mood ---------------- */
+function smoothstep(a, b, x){
+  const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+}
+function stormAt(t){
+  if(lockedStorm >= 0) return lockedStorm;
+  // 0..30s: calm -> steady -> squall -> settle back toward calm
+  if(t < 8)  return 0;
+  if(t < 13) return smoothstep(8, 13, t) * 1.0;
+  if(t < 20) return 1.0 + smoothstep(13, 20, t - 13) * 1.0;
+  if(t < 26) return 2.0;
+  return 2.0 * (1.0 - smoothstep(26, 30, t));
+}
+function lightningAt(t, storm){
+  if(storm < 1.4) return 0;
+  const s = storm - 1.4;
+  // deterministic double-flash pattern every ~4.7s
+  const cyc = t % 4.7;
+  let f = 0;
+  f += Math.exp(-Math.pow((cyc - 0.35) * 9.0, 2.0));
+  f += 0.7 * Math.exp(-Math.pow((cyc - 0.75) * 11.0, 2.0));
+  f += 0.4 * Math.exp(-Math.pow((cyc - 2.9) * 8.0, 2.0));
+  return Math.min(1.0, f * s * 0.9);
+}
+
+/* ---------------- render ---------------- */
+const moonDir = (function(){
+  const v = [-0.45, 0.62, -0.64];
+  const l = Math.hypot(v[0], v[1], v[2]);
+  return [v[0]/l, v[1]/l, v[2]/l];
+})();
+
+let lastNow = performance.now() / 1000;
+let startNow = lastNow;
+
+function renderFrame(tSec){
+  resize();
+  gl.viewport(0, 0, W, H);
+  gl.clearColor(0.02, 0.03, 0.07, 1);
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  gl.enable(gl.DEPTH_TEST);
+  gl.depthFunc(gl.LEQUAL);
+  gl.disable(gl.CULL_FACE);
+
+  const storm = stormAt(tSec);
+  const lightning = lightningAt(tSec, storm);
+  const lanternI = 1.0 + storm * 0.25;
+
+  // fog color shifts with storm & lightning
+  const fog = [
+    0.055 + storm * 0.02 + lightning * 0.10,
+    0.075 + storm * 0.025 + lightning * 0.12,
+    0.14 + storm * 0.03 + lightning * 0.20
+  ];
+
+  // camera: 38s continuous 3/4 orbit
+  const autoYaw = tSec * (Math.PI * 2 / 38.0) + 0.6;
+  const nowS = performance.now() / 1000;
+  const autoBlend = (nowS < autoOrbitResume || driven) ? 0.0 : 1.0;
+  const yaw = autoYaw * autoBlend + userYaw * (1.0 - autoBlend * 0.0) + (1.0 - autoBlend) * 0.0;
+  // when user interacts we keep their yaw offset added on top of frozen auto angle
+  const finalYaw = (nowS < autoOrbitResume) ? (autoYawAtResume + userYaw) : (autoYaw + userYaw);
+  const pitch = 0.16 + userPitch;
+  const dist = 17.5 * userZoom;
+  const target = [0, 5.4, 0];
+  const eye = [
+    target[0] + Math.sin(finalYaw) * Math.cos(pitch) * dist,
+    target[1] + Math.sin(pitch) * dist,
+    target[2] + Math.cos(finalYaw) * Math.cos(pitch) * dist
+  ];
+
+  const proj = mat4Perspective(42 * Math.PI / 180, W / H, 0.1, 300);
+  const view = mat4LookAt(eye, target, [0, 1, 0]);
+
+  // lantern sway
+  const sway = Math.sin(tSec * 1.1) * (0.05 + storm * 0.12);
+  const lanX = Math.sin(sway) * 1.35;
+  const lantern = [lanX, 9.78, 0];
+
+  /* --- pass 1: opaque mesh --- */
+  gl.useProgram(progMesh);
+  gl.uniformMatrix4fv(U.uProj, false, proj);
+  gl.uniformMatrix4fv(U.uView, false, view);
+  gl.uniform3fv(U.uCam, eye);
+  gl.uniform3fv(U.uLantern, lantern);
+  gl.uniform3fv(U.uMoonDir, moonDir);
+  gl.uniform1f(U.uTime, tSec);
+  gl.uniform1f(U.uStorm, storm / 2.0);
+  gl.uniform1f(U.uLightning, lightning);
+  gl.uniform1f(U.uLanternI, lanternI);
+  gl.uniform3fv(U.uFog, fog);
+
+  gl.bindVertexArray(towerMesh.vao);
+  gl.uniformMatrix4fv(U.uModel, false, mat4Trans(0,0,0));
+  gl.uniformMatrix3fv(U.uNM, false, mat3FromMat4(mat4Trans(0,0,0)));
+  gl.drawElements(gl.TRIANGLES, towerMesh.count, gl.UNSIGNED_INT, 0);
+
+  /* --- pass 2: particles (additive-ish alpha) --- */
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+  gl.depthMask(false);
+  gl.useProgram(progPts);
+  gl.uniformMatrix4fv(UP.uProj, false, proj);
+  gl.uniformMatrix4fv(UP.uView, false, view);
+  gl.uniform1f(UP.uTime, tSec);
+  gl.uniform1f(UP.uStorm, storm / 2.0);
+  gl.uniform1f(UP.uLightning, lightning);
+  gl.uniform3fv(UP.uCam, eye);
+  gl.bindVertexArray(particles.vao);
+  gl.drawArrays(gl.POINTS, 0, particles.count);
+  gl.depthMask(true);
+  gl.disable(gl.BLEND);
+  gl.bindVertexArray(null);
+
+  /* --- composite WebGL offscreen canvas onto visible 2D canvas + HUD --- */
+  ctx2d.clearRect(0, 0, W, H);
+  ctx2d.drawImage(glCanvas, 0, 0, W, H);
+
+  // upright HUD (drawn in CSS-pixel space)
+  const dpr = W / Math.max(canvas.clientWidth, 1);
+  ctx2d.save();
+  ctx2d.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const cw = canvas.clientWidth, ch = canvas.clientHeight;
+
+  // top title bar
+  ctx2d.font = '15px Georgia, serif';
+  ctx2d.textAlign = 'center';
+  ctx2d.textBaseline = 'top';
+  ctx2d.fillStyle = 'rgba(226,230,245,0.55)';
+  ctx2d.shadowColor = 'rgba(0,0,0,0.7)';
+  ctx2d.shadowBlur = 8;
+  ctx2d.fillText('D R O W N E D   S T E E P L E', cw / 2, 22);
+
+  // bottom hint
+  ctx2d.font = '12px Georgia, serif';
+  ctx2d.fillStyle = 'rgba(215,222,240,0.5)';
+  ctx2d.shadowBlur = 6;
+  ctx2d.fillText('Drag to orbit  ·  Scroll to zoom  ·  Keys 1 / 2 / 3 lighting', cw / 2, ch - 32);
+
+  // top-left mood readout
+  ctx2d.textAlign = 'left';
+  ctx2d.font = '11px Georgia, serif';
+  ctx2d.fillStyle = 'rgba(200,210,235,0.45)';
+  const mood = storm < 0.3 ? 'CALM' : (storm < 1.2 ? 'GATHERING' : (storm < 1.7 ? 'SQUALL' : 'TEMPEST'));
+  ctx2d.fillText('MOOD: ' + mood + (lightning > 0.2 ? '  ⚡' : ''), 18, 22);
+  ctx2d.fillText('T+ ' + tSec.toFixed(1) + 's', 18, 40);
+  ctx2d.restore();
+}
+
+// track auto yaw at moment of interaction for seamless resume
+let autoYawAtResume = 0;
+const _origRender = renderFrame;
+renderFrame = function(tSec){
+  const nowS = performance.now() / 1000;
+  if(nowS >= autoOrbitResume && autoOrbitResume !== 0){
+    // just resumed: rebase userYaw so angle is continuous
+    autoYawAtResume = tSec * (Math.PI * 2 / 38.0) + 0.6;
+    autoOrbitResume = 0;
+  }
+  if(autoOrbitResume !== 0 && autoYawAtResume === 0){
+    autoYawAtResume = tSec * (Math.PI * 2 / 38.0) + 0.6;
+  }
+  _origRender(tSec);
+};
+
+/* ---------------- deterministic API ---------------- */
+window.renderAt = function(seconds){
+  driven = true;
+  hint.classList.add('fade');
+  // reset user offsets for deterministic framing
+  userYaw = 0; userPitch = 0; userZoom = 1;
+  autoOrbitResume = 0; autoYawAtResume = 0;
+  renderFrame(seconds);
+};
+
+/* ---------------- live loop ---------------- */
+function loop(){
+  const now = performance.now() / 1000;
+  const elapsed = now - startNow;
+  if(!driven){
+    renderFrame(elapsed);
+  }
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+</script>
+</body>
+</html>

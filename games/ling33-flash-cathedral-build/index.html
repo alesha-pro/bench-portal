@@ -1,0 +1,1470 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title></title>
+<style>
+html,body{margin:0;padding:0;overflow:hidden;background:#070d1f;width:100vw;height:100vh;}
+#stage{width:100vw;height:100vh;display:block;object-fit:cover;image-rendering:pixelated;}
+</style>
+</head>
+<body>
+<canvas id="stage" width="1920" height="1080"></canvas>
+<script>
+(function(){
+'use strict';
+var i;
+/* ============================================================
+   BUILDING THE CATHEDRAL  —  HD-2D pixel-isometric living world
+   640x360 internal buffer  ->  exact 3x nearest-neighbour blit
+   ============================================================ */
+
+var stage=document.getElementById('stage');
+var sctx=stage.getContext('2d',{alpha:false});
+var BW=640,BH=360,SC=5.6,OX=320,OY=180,TY=10;
+var buf=document.createElement('canvas');buf.width=BW;buf.height=BH;
+var ctx=buf.getContext('2d',{alpha:false});
+ctx.imageSmoothingEnabled=false;sctx.imageSmoothingEnabled=false;
+
+/* ---------------- math ---------------- */
+function clamp(v,a,b){return v<a?a:(v>b?b:v);}
+function c8(v){return v<0?0:(v>255?255:((v+0.5)|0));}
+function lerp(a,b,u){return a+(b-a)*u;}
+function smooth(u){u=clamp(u,0,1);return u*u*(3-2*u);}
+function frac(v){return v-Math.floor(v);}
+function TAU(){return 6.283185307179586;}
+var PI=3.141592653589793,TAU2=6.283185307179586;
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^(t>>>14))>>>0)/4294967296;};}
+var rnd=mulberry32(20240617);
+
+/* ---------------- camera basis (ortho iso, 30deg elev / 45deg az) ---------------- */
+var R0=0.70710678,R2=-0.70710678;
+var U0=-0.35355339,U1=0.86602540,U2=-0.35355339;
+var D0=-0.61237244,D1=-0.5,D2=-0.61237244;
+var C0=0.61237244,C1=0.5,C2=0.61237244;
+var LUX=-0.56568542,LUY=0.70710678,LUZ=0.42426407;
+
+/* ---------------- palette : 3 base families + warm accent family ---------------- */
+var BASES=[
+[239,220,176],[216,195,154],[211,172,114],[168,150,118],   /* limestone / sandstone */
+[124,143,181],[79,98,136],                                 /* slate roof */
+[184,129,63],[138,90,48],[94,61,34],                       /* cedar + oak timber */
+[194,160,104],[143,116,72],                                /* dusty ochre earth */
+[134,165,82],[79,112,64],                                  /* meadow grass */
+[185,95,66],[127,154,90],[201,150,63],[79,111,154],        /* tunics */
+[226,181,140],[74,53,36],                                  /* skin / hair */
+[152,162,176],[82,92,110],                                 /* iron */
+[203,180,137],                                             /* rope */
+[138,90,52],[94,60,34],                                    /* ox hide */
+[244,232,202],                                             /* parchment */
+[255,207,106],[255,138,60],                                /* GLOW accent family */
+[92,138,68],[60,107,58],                                   /* foliage */
+[91,143,184],                                              /* water */
+[42,58,86],                                                /* deep glass */
+[246,239,220],                                             /* marble white */
+[58,63,82],                                                /* charcoal */
+[110,120,150]                                              /* haze */
+];
+var B_STONE=0,B_STONE2=1,B_SAND=2,B_STONE3=3,B_SLATE=4,B_SLATE2=5,
+B_WOOD=6,B_WOOD2=7,B_WOOD3=8,B_EARTH=9,B_EARTH2=10,B_GRASS=11,B_GRASS2=12,
+B_TERRA=13,B_SAGE=14,B_OCHRE=15,B_BLUE=16,B_SKIN=17,B_HAIR=18,B_IRON=19,
+B_IRON2=20,B_ROPE=21,B_OX=22,B_OX2=23,B_PARCH=24,B_GLOW=25,B_EMBER=26,
+B_LEAF=27,B_LEAF2=28,B_WATER=29,B_GLASS=30,B_WHITE=31,B_CHAR=32,B_HAZE=33;
+
+/* ---------------- ordered 4x4 Bayer dither ---------------- */
+var BAY=[[0,8,2,10],[12,4,14,6],[3,11,1,9],[15,7,13,5]];
+function mkPat(cA,cB,ratio,alphaMode){
+  var c=document.createElement('canvas');c.width=4;c.height=4;
+  var g=c.getContext('2d');
+  for(var y=0;y<4;y++)for(var x=0;x<4;x++){
+    g.fillStyle=((BAY[y][x]/16)<ratio)?cB:cA;
+    g.fillRect(x,y,1,1);
+  }
+  return ctx.createPattern(c,'repeat');
+}
+var patCache={};
+function getPat(bi,k,ratio){
+  var key=bi+'_'+k+'_'+ratio;
+  var p=patCache[key];
+  if(!p){p=mkPat(SHADES[bi*NS+k],SHADES[bi*NS+k+1],ratio,false);patCache[key]=p;}
+  return p;
+}
+
+/* ---------------- quantised directional shading ---------------- */
+var NS=13,SHADES=[];
+(function(){
+  for(var bi=0;bi<BASES.length;bi++){
+    for(var k=0;k<NS;k++){
+      var f=0.36+0.78*(k/(NS-1));
+      var b=BASES[bi];
+      var cool=Math.max(0,1-f/0.78), warm=Math.max(0,f-0.92)/0.22;
+      var r=b[0]*f-cool*4+warm*12, g=b[1]*f+cool*4+warm*5, bl=b[2]*f+cool*26-warm*8;
+      SHADES.push('rgb('+c8(r)+','+c8(g)+','+c8(bl)+')');
+    }
+  }
+})();
+var styleCache=new Array(40000);
+function faceStyle(bi,nx,ny,nz){
+  var qx=((nx*4+4)|0),qy=((ny*4+4)|0),qz=((nz*4+4)|0);
+  if(qx<0)qx=0;if(qx>8)qx=8;if(qy<0)qy=0;if(qy>8)qy=8;if(qz<0)qz=0;if(qz>8)qz=8;
+  var key=bi+40*(qx+9*(qy+9*qz));
+  var s=styleCache[key];
+  if(s!==undefined)return s;
+  var ndl=nx*LUX+ny*LUY+nz*LUZ;
+  var f=0.42+0.60*(ndl>0?ndl:0)+0.10*(ny>0?ny:0);
+  if(f>1.14)f=1.14; if(f<0.36)f=0.36;
+  var kf=(f-0.36)/0.78*(NS-1);
+  var k=kf|0,fr=kf-k;
+  if(k>=NS-1)s=SHADES[bi*NS+NS-1];
+  else if(fr<0.22)s=SHADES[bi*NS+k];
+  else if(fr>0.80)s=SHADES[bi*NS+k+1];
+  else if(f>0.96)s=SHADES[bi*NS+k+(fr>0.5?1:0)];
+  else s=getPat(bi,k,fr<0.42?0.25:(fr<0.66?0.5:0.75));
+  styleCache[key]=s;return s;
+}
+var GSTYLE=[];
+function gstyle(bi){var s=GSTYLE[bi];if(!s){s=faceStyle(bi,0,1,0);GSTYLE[bi]=s;}return s;}
+var shadowPat=mkPat('rgba(0,0,0,0)','rgba(28,34,70,0.66)',0.5,true);
+var shadowPat2=mkPat('rgba(0,0,0,0)','rgba(28,34,70,0.40)',0.25,true);
+
+/* ---------------- polygon pool ---------------- */
+var polys=[],pool=[];
+function alloc(){
+  var p=pool.pop();
+  if(!p)p={n:0,px:new Float32Array(24),py:new Float32Array(24),d:0,s:null,a:1};
+  p.n=0;p.a=1;return p;
+}
+function pAdd(p,x,y,z){
+  p.px[p.n]=Math.round(OX+SC*(R0*x+R2*z));
+  p.py[p.n]=Math.round(OY-SC*(U0*x+U1*(y-TY)+U2*z));
+  p.n++;
+}
+function pDepth(x0,y0,z0,x1,y1,z1,x2,y2,z2,x3,y3,z3){
+  return (D0*(x0+x1+x2+x3)+D1*(y0+y1+y2+y3)+D2*(z0+z1+z2+z3))*0.25;
+}
+function emitQ(ax,ay,az,bx,by,bz,cx,cy,cz,dx,dy,dz,nx,ny,nz,bi){
+  var p=alloc();
+  pAdd(p,ax,ay,az);pAdd(p,bx,by,bz);pAdd(p,cx,cy,cz);pAdd(p,dx,dy,dz);
+  p.d=pDepth(ax,ay,az,bx,by,bz,cx,cy,cz,dx,dy,dz);
+  p.s=faceStyle(bi,nx,ny,nz);
+  polys.push(p);
+}
+var SCR=new Float64Array(24);
+function quad3i(v,i0,i1,i2,i3,bi){
+  var a=i0*3,b=i1*3,c=i2*3;
+  var e1x=v[b]-v[a],e1y=v[b+1]-v[a+1],e1z=v[b+2]-v[a+2];
+  var e2x=v[c]-v[a],e2y=v[c+1]-v[a+1],e2z=v[c+2]-v[a+2];
+  var nx=e1y*e2z-e1z*e2y,ny=e1z*e2x-e1x*e2z,nz=e1x*e2y-e1y*e2x;
+  var l=Math.sqrt(nx*nx+ny*ny+nz*nz);if(l<1e-9)return;
+  nx/=l;ny/=l;nz/=l;
+  if(nx*C0+ny*C1+nz*C2<=0.02)return;
+  var p=alloc();
+  pAdd(p,v[a],v[a+1],v[a+2]);pAdd(p,v[b],v[b+1],v[b+2]);
+  pAdd(p,v[c],v[c+1],v[c+2]);pAdd(p,v[i3*3],v[i3*3+1],v[i3*3+2]);
+  p.d=(D0*(v[a]+v[b]+v[c]+v[i3*3])+D1*(v[a+1]+v[b+1]+v[c+1]+v[i3*3+1])+D2*(v[a+2]+v[b+2]+v[c+2]+v[i3*3+2]))*0.25;
+  p.s=faceStyle(bi,nx,ny,nz);
+  polys.push(p);
+}
+function boxFaces(bi){
+  quad3i(SCR,4,5,6,7,bi);quad3i(SCR,1,0,3,2,bi);quad3i(SCR,5,1,2,6,bi);
+  quad3i(SCR,0,4,7,3,bi);quad3i(SCR,3,7,6,2,bi);quad3i(SCR,0,1,5,4,bi);
+}
+/* axis aligned fast box (only the 3 camera facing sides) */
+function abox(x0,y0,z0,x1,y1,z1,bi){
+  emitQ(x0,y1,z1,x1,y1,z1,x1,y1,z0,x0,y1,z0,0,1,0,bi);
+  emitQ(x1,y0,z1,x1,y0,z0,x1,y1,z0,x1,y1,z1,1,0,0,bi);
+  emitQ(x0,y0,z1,x1,y0,z1,x1,y1,z1,x0,y1,z1,0,0,1,bi);
+}
+function box(x,y,z,w,h,d,bi){abox(x,y,z,x+w,y+h,z+d,bi);}
+
+/* local transform context */
+var X0=0,X1=0,X2=0,XC=1,XS=0,XScl=1;
+function setX(x,y,z,yaw,s){
+  X0=x;X1=y;X2=z;XScl=s||1;
+  if(yaw){XC=Math.cos(yaw);XS=Math.sin(yaw);}else{XC=1;XS=0;}
+}
+function xpt(px,py,pz,i){
+  SCR[i]=X0+XScl*(XC*px+XS*pz);
+  SCR[i+1]=X1+XScl*py;
+  SCR[i+2]=X2+XScl*(-XS*px+XC*pz);
+}
+function xbox(lx,ly,lz,hx,hy,hz,rx,ry,rz,bi){
+  var cx=Math.cos(rx),sx=Math.sin(rx),cy=Math.cos(ry),sy=Math.sin(ry),cz=Math.cos(rz),sz=Math.sin(rz);
+  var r00=cy*cz+sy*sx*sz,r01=-cy*sz+sy*sx*cz,r02=sy*cx;
+  var r10=cx*sz,r11=cx*cz,r12=-sx;
+  var r20=-sy*cz+cy*sx*sz,r21=sy*sz+cy*sx*cz,r22=cy*cx;
+  var i=0,px,py,pz;
+  for(var k=0;k<8;k++){
+    px=(k===1||k===2||k===5||k===6)?hx:-hx;
+    py=(k>=2&&k<=3)||(k>=6)?hy:-hy;
+    pz=(k>=4)?hz:-hz;
+    var rx0=r00*px+r01*py+r02*pz, ry0=r10*px+r11*py+r12*pz, rz0=r20*px+r21*py+r22*pz;
+    xpt(lx+rx0,ly+ry0,lz+rz0,i);i+=3;
+  }
+  boxFaces(bi);
+}
+function taper(lx,ly,lz,hxb,hzb,hxt,hzt,hh,bi,lean){
+  var y0=ly-hh/2,y1=ly+hh/2,lt=lean||0,i=0;
+  var pts=[[-hxb,y0,-hzb],[hxb,y0,-hzb],[hxb,y0,hzb],[-hxb,y0,hzb],
+           [-hxt+lt,y1,-hzt],[hxt+lt,y1,-hzt],[hxt+lt,y1,hzt],[-hxt+lt,y1,hzt]];
+  for(var k=0;k<8;k++){xpt(lx+pts[k][0],pts[k][1],lz+pts[k][2],i);i+=3;}
+  boxFaces(bi);
+}
+function limbX(px,py,pz,hx,hy,hz,ang,bi){
+  var c=Math.cos(ang),s=Math.sin(ang);
+  xbox(px,py-hy*c,pz-hy*s,hx,hy,hz,ang,0,0,bi);
+}
+function beam(ax,ay,az,bx,by,bz,w,h,bi){
+  var dx=bx-ax,dy=by-ay,dz=bz-az;
+  var l=Math.sqrt(dx*dx+dy*dy+dz*dz);if(l<1e-6)return;
+  dx/=l;dy/=l;dz/=l;
+  var rx=0,ry=1,rz=0;if(Math.abs(dy)>0.9){rx=1;ry=0;rz=0;}
+  var ux=dy*rz-dz*ry,uy=dz*rx-dx*rz,uz=dx*ry-dy*rx;
+  var ul=Math.sqrt(ux*ux+uy*uy+uz*uz)||1;ux/=ul;uy/=ul;uz/=ul;
+  var vx=uy*dz-uz*dy,vy=uz*dx-ux*dz,vz=ux*dy-uy*dx;
+  var w2=w/2,h2=h/2,i=0;
+  var ex=[-w2,w2,w2,-w2,-w2,w2,w2,-w2],ey=[-h2,-h2,h2,h2,-h2,-h2,h2,h2];
+  for(var k=0;k<8;k++){
+    var t=(k>=4)?1:0;
+    var px=(t?bx:ax)+ux*ex[k]+vx*ey[k];
+    var py=(t?by:ay)+uy*ex[k]+vy*ey[k];
+    var pz=(t?bz:az)+uz*ex[k]+vz*ey[k];
+    SCR[i++]=px;SCR[i++]=py;SCR[i++]=pz;
+  }
+  boxFaces(bi);
+}
+function beamL(ax,ay,az,bx,by,bz,w,h,bi){
+  var i=0;
+  xpt(ax,ay,az,0);xpt(bx,by,bz,3);
+  beam(SCR[0],SCR[1],SCR[2],SCR[9],SCR[10],SCR[11],w,h,bi);
+}
+/* vertical cylinder */
+function cylY(cx,cy,cz,r,h,seg,bi){
+  var y0=cy-h/2,y1=cy+h/2,i;
+  for(i=0;i<seg;i++){
+    var a0=i/seg*TAU2,a1=(i+1)/seg*TAU2;
+    var c0=Math.cos(a0),s0=Math.sin(a0),c1=Math.cos(a1),s1=Math.sin(a1);
+    emitQ(cx+r*c1,y0,cz+r*s1,cx+r*c0,y0,cz+r*s0,cx+r*c0,y1,cz+r*s0,cx+r*c1,y1,cz+r*s1,c0,0,s0,bi);
+  }
+  var p=alloc();
+  for(i=seg-1;i>=0;i--){var a=i/seg*TAU2;pAdd(p,cx+r*Math.cos(a),y1,cz+r*Math.sin(a));}
+  p.d=D0*cx+D1*y1+D2*cz;p.s=faceStyle(bi,0,1,0);polys.push(p);
+}
+/* cylinder along X (crane wheel / axle) */
+function cylX(cx,cy,cz,r,len,seg,bi,capPlus){
+  var x0=cx-len/2,x1=cx+len/2;
+  for(var i=0;i<seg;i++){
+    var a0=i/seg*TAU2,a1=(i+1)/seg*TAU2;
+    var c0=Math.cos(a0),s0=Math.sin(a0),c1=Math.cos(a1),s1=Math.sin(a1);
+    emitQ(x0,cy+r*c0,cz+r*s0,x1,cy+r*c0,cz+r*s0,x1,cy+r*c1,cz+r*s1,x0,cy+r*c1,cz+r*s1,0,c0,s0,bi);
+  }
+  if(capPlus!==false){
+    var p=alloc();
+    for(i=0;i<seg;i++){var a=i/seg*TAU2;pAdd(p,x1,cy+r*Math.cos(a),cz+r*Math.sin(a));}
+    p.d=D0*x1+D1*cy+D2*cz;p.s=faceStyle(bi,1,0,0);polys.push(p);
+  }
+}
+/* flat n-gon with explicit normal (windows, caps, ground) */
+function polyN(flat,nx,ny,nz,bi,dOverride){
+  var p=alloc();
+  for(var i=0;i<flat.length;i+=3)pAdd(p,flat[i],flat[i+1],flat[i+2]);
+  p.d=dOverride!==undefined?dOverride:(D0*flat[0]+D1*flat[1]+D2*flat[2]);
+  p.s=faceStyle(bi,nx,ny,nz);polys.push(p);
+}
+/* ground decal polygon (always drawn first, insertion ordered) */
+function gpoly(flat,y,st,a){
+  var p=alloc();
+  for(var i=0;i<flat.length;i+=2)pAdd(p,flat[i],y,flat[i+1]);
+  p.d=1e6;p.s=st;if(a)p.a=a;polys.push(p);
+}
+function gquad(x0,z0,x1,z1,x2,z2,x3,z3,y,st){gpoly([x0,z0,x1,z1,x2,z2,x3,z3],y,st);}
+/* screen space billboard puff */
+function puff(x,y,z,r,bi,a,seed){
+  var sx=OX+SC*(R0*x+R2*z), sy=OY-SC*(U0*x+U1*(y-TY)+U2*z);
+  var rr=Math.max(1,Math.round(r*SC));
+  var p=alloc();
+  for(var i=0;i<8;i++){
+    var ang=i/8*TAU2;
+    var j=1+0.22*Math.sin(seed*3.1+i*2.3);
+    p.px[p.n]=Math.round(sx+Math.cos(ang)*rr*j);
+    p.py[p.n]=Math.round(sy+Math.sin(ang)*rr*j*0.85);
+    p.n++;
+  }
+  p.d=D0*x+D1*y+D2*z;p.s=SHADES[bi*NS+9];p.a=a;polys.push(p);
+}
+/* cast shadow on ground */
+function shadowBox(x0,y0,z0,x1,y1,z1){
+  var pts=[],i;
+  var cs=[[x0,y0,z0],[x1,y0,z0],[x1,y0,z1],[x0,y0,z1],[x0,y1,z0],[x1,y1,z0],[x1,y1,z1],[x0,y1,z1]];
+  var cx=0,cz=0;
+  for(i=0;i<8;i++){
+    var h=cs[i][1]/LUY;
+    var px=cs[i][0]-LUX*h, pz=cs[i][2]-LUZ*h;
+    pts.push([px,pz]);cx+=px;cz+=pz;
+  }
+  cx/=8;cz/=8;
+  pts.sort(function(a,b){return Math.atan2(a[1]-cz,a[0]-cx)-Math.atan2(b[1]-cz,b[0]-cx);});
+  var flat=[];
+  for(i=0;i<8;i++)flat.push(pts[i][0],pts[i][1]);
+  gpoly(flat,0.03,shadowPat);
+}
+function shadowBlob(x,y,z,r){
+  var h=y/LUY,ox=-LUX*h,oz=-LUZ*h;
+  var flat=[];
+  for(var i=0;i<8;i++){
+    var a=i/8*TAU2;
+    flat.push(x+ox+Math.cos(a)*r*1.25, z+oz+Math.sin(a)*r*0.85);
+  }
+  gpoly(flat,0.03,shadowPat2);
+}
+
+/* ============================================================
+   SKY  (pre-rendered, static) + drifting clouds + birds
+   ============================================================ */
+var skyC=null;
+var SKYT=[22,34,74],SKYM=[45,69,120],SKYL=[126,160,200],SKYW=[232,206,158];
+function mixc(a,b,u){return 'rgb('+c8(lerp(a[0],b[0],u))+','+c8(lerp(a[1],b[1],u))+','+c8(lerp(a[2],b[2],u))+')';}
+function ridgeY(x,seed,amp,base,f){
+  return base-amp*(0.55+0.45*Math.sin(x*f+seed))
+        -amp*0.42*(0.5+0.5*Math.sin(x*f*2.31+seed*1.7))
+        -amp*0.22*(0.5+0.5*Math.sin(x*f*5.13+seed*3.1));
+}
+function buildSky(){
+  skyC=document.createElement('canvas');skyC.width=BW;skyC.height=BH;
+  var g=skyC.getContext('2d');
+  for(var y=0;y<BH;y++){
+    var u=y/BH,c;
+    if(u<0.22)c=mixc(SKYT,SKYM,u/0.22);
+    else if(u<0.45)c=mixc(SKYM,SKYL,(u-0.22)/0.23);
+    else if(u<0.72)c=mixc(SKYL,SKYW,(u-0.45)/0.27);
+    else c=mixc(SKYW,[214,182,140],(u-0.72)/0.28);
+    g.fillStyle=c;g.fillRect(0,y,BW,1);
+  }
+  g.fillStyle=mkPat('rgba(255,255,255,0.055)','rgba(0,0,0,0.055)',0.5,true);
+  g.fillRect(0,0,BW,BH);
+  /* sun */
+  var sg=g.createRadialGradient(88,56,2,88,56,180);
+  sg.addColorStop(0,'rgba(255,246,214,0.95)');
+  sg.addColorStop(0.18,'rgba(255,222,150,0.55)');
+  sg.addColorStop(0.55,'rgba(255,200,120,0.16)');
+  sg.addColorStop(1,'rgba(255,190,110,0)');
+  g.fillStyle=sg;g.fillRect(0,0,BW,BH);
+  g.fillStyle='#fff6d8';g.beginPath();g.arc(88,56,8,0,TAU2);g.fill();
+  /* mountain layers */
+  var layers=[
+    {seed:1.3,amp:150,base:300,f:0.011,col:'#7286ae',edge:'#93a7cc'},
+    {seed:4.7,amp:120,base:322,f:0.017,col:'#54678e',edge:'#6f83ab'},
+    {seed:8.9,amp:92,base:344,f:0.026,col:'#3b4a6e',edge:'#4d5e85'}
+  ];
+  for(var L=0;L<layers.length;L++){
+    var o=layers[L];
+    g.beginPath();g.moveTo(-4,BH+4);
+    for(var x=-4;x<=BW+4;x+=6)g.lineTo(x,ridgeY(x,o.seed,o.amp,o.base,o.f));
+    g.lineTo(BW+4,BH+4);g.closePath();
+    g.fillStyle=o.col;g.fill();
+    g.beginPath();
+    for(var x2=-4;x2<=BW+4;x2+=6){var yy=ridgeY(x2,o.seed,o.amp,o.base,o.f);if(x2===-4)g.moveTo(x2,yy);else g.lineTo(x2,yy);}
+    g.strokeStyle=o.edge;g.lineWidth=1.4;g.stroke();
+  }
+  /* tall far peak into the top-right corner */
+  g.beginPath();g.moveTo(520,300);g.lineTo(596,44);g.lineTo(614,72);g.lineTo(648,34);g.lineTo(700,300);g.closePath();
+  g.fillStyle='#7d90b8';g.fill();
+  g.beginPath();g.moveTo(596,44);g.lineTo(614,72);g.lineTo(648,34);g.lineTo(660,58);g.lineTo(612,96);g.closePath();
+  g.fillStyle='#e8eef8';g.fill();
+  /* haze band */
+  var hz=g.createLinearGradient(0,90,0,250);
+  hz.addColorStop(0,'rgba(240,214,168,0)');
+  hz.addColorStop(1,'rgba(240,214,168,0.42)');
+  g.fillStyle=hz;g.fillRect(0,90,BW,160);
+}
+var CLOUDS=[];
+(function(){
+  for(var i=0;i<6;i++){
+    CLOUDS.push({x:40+rnd()*560,y:18+rnd()*80,s:0.6+rnd()*0.9,ph:rnd()*TAU2,n:4+(rnd()*3|0)});
+  }
+})();
+function drawClouds(t){
+  for(var i=0;i<CLOUDS.length;i++){
+    var c=CLOUDS[i];
+    var x=c.x+Math.sin(TAU2*t/24+c.ph)*13;
+    var y=c.y+Math.sin(TAU2*t/24*2+c.ph*1.7)*2.2;
+    ctx.globalAlpha=0.30+0.12*Math.sin(c.ph);
+    ctx.fillStyle='#fdf3e2';
+    for(var k=0;k<c.n;k++){
+      var ox=(k-c.n/2)*9*c.s, oy=Math.sin(k*2.1+c.ph)*2.4*c.s;
+      var rr=(7+((k*37)%5))*c.s;
+      ctx.beginPath();ctx.ellipse(x+ox,y+oy,rr,rr*0.62,0,0,TAU2);ctx.fill();
+    }
+    ctx.globalAlpha=0.16;ctx.fillStyle='#c9d6ee';
+    for(var k2=0;k2<c.n;k2++){
+      var ox2=(k2-c.n/2)*9*c.s;
+      ctx.beginPath();ctx.ellipse(x+ox2,y+3.4*c.s,8*c.s,3.2*c.s,0,0,TAU2);ctx.fill();
+    }
+  }
+  ctx.globalAlpha=1;
+}
+var BIRDS=[];
+(function(){for(var i=0;i<5;i++)BIRDS.push({r:60+rnd()*90,cx:180+rnd()*300,cy:40+rnd()*40,ph:rnd()*TAU2,sp:1+(i%2)});})();
+function drawBirds(t){
+  ctx.strokeStyle='rgba(40,50,80,0.55)';ctx.lineWidth=1;
+  for(var i=0;i<BIRDS.length;i++){
+    var b=BIRDS[i],a=TAU2*t/24*b.sp+b.ph;
+    var x=b.cx+Math.cos(a)*b.r*1.7, y=b.cy+Math.sin(a)*b.r*0.34;
+    var f=Math.sin(a*7)*2.2;
+    ctx.beginPath();ctx.moveTo(x-3,y-f);ctx.lineTo(x,y);ctx.lineTo(x+3,y-f);ctx.stroke();
+  }
+}
+
+/* ============================================================
+   TERRAIN
+   ============================================================ */
+var PLATEAU=[-40,-20,-14,-40,40,-46,90,-20,100,60,20,100,-50,80,-58,10];
+var PLAT_TOP=0.9;
+var PLAT_X0=-36,PLAT_X1=20,PLAT_Z0=-12,PLAT_Z1=12;
+
+/* winding supply road : closed catmull-rom loop */
+var ROAD_CP=[[-30,20],[-16,36],[2,40],[20,34],[30,22],[24,18],[6,17],[-14,17]];
+var ROAD_PTS=[],ROAD_LEN=[],ROAD_TOTAL=0;
+(function(){
+  var n=ROAD_CP.length,SEG=26;
+  for(var i=0;i<n;i++){
+    var p0=ROAD_CP[(i-1+n)%n],p1=ROAD_CP[i],p2=ROAD_CP[(i+1)%n],p3=ROAD_CP[(i+2)%n];
+    for(var j=0;j<SEG;j++){
+      var u=j/SEG,u2=u*u,u3=u2*u;
+      var x=0.5*((2*p1[0])+(-p0[0]+p2[0])*u+(2*p0[0]-5*p1[0]+4*p2[0]-p3[0])*u2+(-p0[0]+3*p1[0]-3*p2[0]+p3[0])*u3);
+      var z=0.5*((2*p1[1])+(-p0[1]+p2[1])*u+(2*p0[1]-5*p1[1]+4*p2[1]-p3[1])*u2+(-p0[1]+3*p1[1]-3*p2[1]+p3[1])*u3);
+      ROAD_PTS.push([x,z]);
+    }
+  }
+  var m=ROAD_PTS.length,acc=0;
+  for(var k=0;k<m;k++){
+    var a=ROAD_PTS[k],b=ROAD_PTS[(k+1)%m];
+    ROAD_LEN.push(acc);
+    acc+=Math.sqrt((b[0]-a[0])*(b[0]-a[0])+(b[1]-a[1])*(b[1]-a[1]));
+  }
+  ROAD_TOTAL=acc;
+})();
+function roadAt(u){
+  var d=frac(u)*ROAD_TOTAL,m=ROAD_PTS.length;
+  var lo=0,hi=m-1;
+  while(lo<hi){var mid=(lo+hi+1)>>1;if(ROAD_LEN[mid]<=d)lo=mid;else hi=mid-1;}
+  var a=ROAD_PTS[lo],b=ROAD_PTS[(lo+1)%m];
+  var seg=ROAD_LEN[lo+1]!==undefined?ROAD_LEN[lo+1]:ROAD_TOTAL;
+  var f=(d-ROAD_LEN[lo])/Math.max(0.0001,seg-ROAD_LEN[lo]);
+  return {x:lerp(a[0],b[0],f),z:lerp(a[1],b[1],f),dx:b[0]-a[0],dz:b[1]-a[1]};
+}
+
+var GRASS_PATCH=[],DIRT_PATCH=[],TUFTS=[],ROCKS=[],FLOWERS=[];
+(function(){
+  var i;
+  for(i=0;i<150;i++){
+    var x=-52+rnd()*140,z=-42+rnd()*130;
+    if(x>PLAT_X0-2&&x<PLAT_X1+2&&z>PLAT_Z0-2&&z<PLAT_Z1+2)continue;
+    var s=1.2+rnd()*3.4;
+    GRASS_PATCH.push([x,z,s,rnd()]);
+  }
+  for(i=0;i<70;i++){
+    var x2=-46+rnd()*120,z2=-34+rnd()*110;
+    if(x2>PLAT_X0-1&&x2<PLAT_X1+1&&z2>PLAT_Z0-1&&z2<PLAT_Z1+1)continue;
+    DIRT_PATCH.push([x2,z2,0.8+rnd()*2.6,rnd()]);
+  }
+  for(i=0;i<110;i++){
+    var x3=-50+rnd()*136,z3=-38+rnd()*124;
+    if(x3>PLAT_X0-1&&x3<PLAT_X1+1&&z3>PLAT_Z0-1&&z3<PLAT_Z1+1)continue;
+    TUFTS.push([x3,z3,0.5+rnd()*0.7,rnd()*TAU2]);
+  }
+  for(i=0;i<34;i++){
+    var x4=-50+rnd()*136,z4=-38+rnd()*124;
+    if(x4>PLAT_X0&&x4<PLAT_X1&&z4>PLAT_Z0&&z4<PLAT_Z1)continue;
+    ROCKS.push([x4,z4,0.35+rnd()*0.85,rnd()*TAU2,rnd()]);
+  }
+  for(i=0;i<40;i++){
+    var x5=-46+rnd()*126,z5=-34+rnd()*116;
+    if(x5>PLAT_X0&&x5<PLAT_X1&&z5>PLAT_Z0&&z5<PLAT_Z1)continue;
+    FLOWERS.push([x5,z5,rnd()]);
+  }
+})();
+var TREES=[[-44,18,1.15],[-40,-6,0.95],[30,-30,1.2],[44,8,1.0],[-20,-30,0.9],[50,40,1.1],[-48,44,1.0],[16,-34,0.85]];
+var HOUSES=[[-22,-28,0.9],[-10,-32,0.75],[4,-34,0.8]];
+var SHEEP=[[-30,-2,0.3],[-33,2,1.9],[-28,5,3.7]];
+
+function inRoad(x,z,pad){
+  for(var i=0;i<ROAD_PTS.length;i+=3){
+    var p=ROAD_PTS[i];
+    if((p[0]-x)*(p[0]-x)+(p[1]-z)*(p[1]-z)<pad*pad)return true;
+  }
+  return false;
+}
+function terrain(t){
+  /* plateau base */
+  gpoly(PLATEAU,0,gstyle(B_GRASS));
+  /* rim highlight strips along far edges */
+  gquad(-40,-20,-14,-40,-13,-38.4,-39,-18.6,0.01,gstyle(B_GRASS2));
+  gquad(-40,-20,-58,10,-56.4,10.6,-38.6,-18.4,0.01,gstyle(B_GRASS2));
+  /* worn earth around the works */
+  var dirt=[[-40,14],[-20,10],[0,8],[22,10],[34,16],[36,30],[24,42],[0,46],[-24,42],[-40,32]];
+  gpoly(dirt,0.015,gstyle(B_EARTH));
+  var dirt2=[[-34,16],[-16,12],[2,11],[20,13],[28,20],[26,32],[10,38],[-12,38],[-30,32],[-36,24]];
+  gpoly(dirt2,0.02,gstyle(B_EARTH2));
+  /* road ribbon */
+  var m=ROAD_PTS.length;
+  for(var i=0;i<m;i++){
+    var a=ROAD_PTS[i],b=ROAD_PTS[(i+1)%m];
+    var dx=b[0]-a[0],dz=b[1]-a[1],l=Math.sqrt(dx*dx+dz*dz)||1;
+    var nx=-dz/l*2.3,nz=dx/l*2.3;
+    gquad(a[0]+nx,a[1]+nz,b[0]+nx,b[1]+nz,b[0]-nx,b[1]-nz,a[0]-nx,a[1]-nz,0.03,gstyle(B_EARTH));
+  }
+  /* wheel ruts */
+  for(var i2=0;i2<m;i2+=1){
+    var a2=ROAD_PTS[i2],b2=ROAD_PTS[(i2+1)%m];
+    var dx2=b2[0]-a2[0],dz2=b2[1]-a2[1],l2=Math.sqrt(dx2*dx2+dz2*dz2)||1;
+    var nx2=-dz2/l2,nz2=dx2/l2;
+    gquad(a2[0]+nx2*1.15,a2[1]+nz2*1.15,b2[0]+nx2*1.15,b2[1]+nz2*1.15,b2[0]+nx2*0.75,b2[1]+nz2*0.75,a2[0]+nx2*0.75,a2[1]+nz2*0.75,0.04,gstyle(B_EARTH2));
+    gquad(a2[0]-nx2*1.15,a2[1]-nz2*1.15,b2[0]-nx2*1.15,b2[1]-nz2*1.15,b2[0]-nx2*0.75,b2[1]-nz2*0.75,a2[0]-nx2*0.75,a2[1]-nz2*0.75,0.04,gstyle(B_EARTH2));
+  }
+  /* scattered patches */
+  for(var g=0;g<GRASS_PATCH.length;g++){
+    var p=GRASS_PATCH[g],s=p[2],c=p[3];
+    if(inRoad(p[0],p[1],3.2))continue;
+    gquad(p[0]-s,p[1]-s*0.6,p[0]+s,p[1]-s*0.6,p[0]+s*0.8,p[1]+s*0.7,p[0]-s*0.8,p[1]+s*0.7,0.02,gstyle(c>0.5?B_GRASS2:B_GRASS));
+  }
+  for(var d=0;d<DIRT_PATCH.length;d++){
+    var q=DIRT_PATCH[d],s2=q[2];
+    if(inRoad(q[0],q[1],3.0))continue;
+    gquad(q[0]-s2,q[1]-s2*0.5,q[0]+s2,q[1]-s2*0.5,q[0]+s2*0.7,q[1]+s2*0.6,q[0]-s2*0.7,q[1]+s2*0.6,0.025,gstyle(q[3]>0.5?B_EARTH:B_SAND));
+  }
+  /* raised cathedral platform */
+  abox(PLAT_X0,0,PLAT_Z0,PLAT_X1,PLAT_TOP,PLAT_Z1,B_STONE3);
+  gpoly([PLAT_X0,PLAT_Z0,PLAT_X1,PLAT_Z0,PLAT_X1,PLAT_Z1,PLAT_X0,PLAT_Z1],PLAT_TOP+0.005,gstyle(B_STONE2));
+  /* platform steps (south) */
+  abox(-6,0,PLAT_Z1,2,0.45,PLAT_Z1+1.4,B_STONE3);
+  abox(-5,0.45,PLAT_Z1,1,0.9,PLAT_Z1+0.8,B_STONE3);
+  /* grass tufts */
+  for(var u=0;u<TUFTS.length;u++){
+    var tf=TUFTS[u];
+    if(inRoad(tf[0],tf[1],3.0))continue;
+    var h=tf[2],c2=Math.cos(tf[3]),s3=Math.sin(tf[3]);
+    var bx=tf[0],bz=tf[1];
+    polyN([bx-c2*h*0.5,0,bz-s3*h*0.5,bx+c2*h*0.5,0,bz+s3*h*0.5,bx+0.12,h*1.7,bz-0.1],c2,0.3,s3,B_GRASS2);
+    polyN([bx-s3*h*0.5,0,bz+c2*h*0.5,bx+s3*h*0.5,0,bz-c2*h*0.5,bx-0.1,h*1.4,bz+0.12],-s3,0.3,c2,B_GRASS);
+  }
+  /* flowers */
+  for(var f2=0;f2<FLOWERS.length;f2++){
+    var fl=FLOWERS[f2];
+    if(inRoad(fl[0],fl[1],3.0))continue;
+    abox(fl[0]-0.12,0.28,fl[1]-0.12,fl[0]+0.12,0.44,fl[1]+0.12,fl[2]>0.6?B_GLOW:(fl[2]>0.3?B_WHITE:B_TERRA));
+  }
+  /* rocks */
+  for(var r=0;r<ROCKS.length;r++){
+    var rk=ROCKS[r],s4=rk[2];
+    setX(rk[0],0,rk[1],rk[3],1);
+    xbox(0,s4*0.42,0,s4*0.7,s4*0.45,s4*0.6,0.2,rk[4]*3,0.15,rk[4]>0.5?B_STONE3:B_STONE2);
+    shadowBlob(rk[0],s4*0.8,rk[1],s4*0.8);
+  }
+  /* plateau rim boulders + bushes */
+  for(var e=0;e<PLATEAU.length;e+=2){
+    var ex=PLATEAU[e],ez=PLATEAU[e+1];
+    var nx2=ex*0.985,nz2=ez*0.985;
+    for(var k=0;k<3;k++){
+      var bx2=lerp(ex,nx2,0.2+k*0.3),bz2=lerp(ez,nz2,0.2+k*0.3);
+      var rr2=0.5+((e+k*7)%5)*0.16;
+      setX(bx2,0,bz2,(e+k)*0.7,1);
+      xbox(0,rr2*0.5,0,rr2,rr2*0.5,rr2*0.85,0.1,k,0.2,B_STONE3);
+    }
+  }
+}
+function tree(x,z,s,ph,t){
+  var sway=Math.sin(TAU2*t/24*12+ph)*0.10;
+  setX(x,0,z,0,s);
+  xbox(0,1.5,0,0.28,1.5,0.28,0,0,0,B_WOOD3);
+  beamL(0,2.4,0,0.7+sway,3.6,0.3,0.16,0.16,B_WOOD3);
+  beamL(0,2.8,0,-0.8+sway,4.0,-0.4,0.14,0.14,B_WOOD3);
+  var blobs=[[0,4.4,0,1.7],[-1.1+sway,3.9,0.5,1.2],[1.2+sway,4.0,-0.4,1.25],[0.3+sway,5.2,0.2,1.15]];
+  for(var i=0;i<blobs.length;i++){
+    var b=blobs[i];
+    xbox(b[0]+sway*0.6,b[1],b[2],b[3],b[3]*0.78,b[3]*0.9,0.1,i*0.6,0.1,i%2?B_LEAF:B_LEAF2);
+  }
+  shadowBlob(x,4.4*s,z,2.0*s);
+}
+function house(x,z,s,ph){
+  setX(x,0,z,ph,s);
+  xbox(0,1.1,0,1.9,1.1,1.5,0,0,0,B_STONE2);
+  xbox(0,2.2,0,1.9,0.18,1.5,0,0,0,B_WOOD3);
+  xbox(0,2.9,0,2.25,0.75,0.16,0,0,0,B_TERRA);
+  xbox(0,2.9,0,0.16,0.75,1.85,0,0,0,B_TERRA);
+  xbox(0.6,0.6,1.52,0.34,0.6,0.06,0,0,0,B_WOOD3);
+  xbox(-0.7,1.5,1.52,0.28,0.3,0.06,0,0,0,B_GLASS);
+  xbox(-1.2,3.2,-0.6,0.24,0.7,0.24,0,0,0,B_STONE3);
+  shadowBox(x-2*s,0,z-1.6*s,x+2*s,3.4*s,z+1.6*s);
+}
+function sheep(x,z,ph,t){
+  var wob=Math.sin(TAU2*t/24*6+ph)*0.06;
+  setX(x,0,z,ph,1);
+  xbox(0,0.52,0,0.42,0.26,0.24,0,0,0,B_WHITE);
+  xbox(0.42,0.56,0,0.16,0.15,0.14,0,0,0,B_CHAR);
+  xbox(-0.4,0.6,0,0.1,0.1,0.1,0,0,0,B_WHITE);
+  limbX(0.26,0.34,0.14,0.05,0.17,0.05,wob,B_CHAR);
+  limbX(0.26,0.34,-0.14,0.05,0.17,0.05,-wob,B_CHAR);
+  limbX(-0.26,0.34,0.14,0.05,0.17,0.05,-wob,B_CHAR);
+  limbX(-0.26,0.34,-0.14,0.05,0.17,0.05,wob,B_CHAR);
+  shadowBlob(x,0.6,z,0.5);
+}
+
+/* ============================================================
+   CATHEDRAL
+   ============================================================ */
+function archPts(cx,y0,w,h,n){
+  var hw=w/2,ap=hw*1.7320508;
+  var spring=y0+h-ap;
+  var pts=[[cx-hw,y0],[cx+hw,y0],[cx+hw,spring]];
+  for(var i=1;i<=n;i++){
+    var a=i/n*(PI/3);
+    pts.push([cx-hw+2*hw*Math.cos(a),spring+2*hw*Math.sin(a)]);
+  }
+  for(var j=1;j<=n;j++){
+    var a2=PI*2/3+j/n*(PI/3);
+    pts.push([cx+hw+2*hw*Math.cos(a2),spring+2*hw*Math.sin(a2)]);
+  }
+  return pts;
+}
+function lancet(cx,y0,w,h,z,dir,frameBi,glassBi){
+  var fp=archPts(cx,y0-0.18,w+0.5,h+0.3,4),gp=archPts(cx,y0,w,h,4);
+  var f1=[],f2=[],i;
+  if(dir<0){fp.reverse();gp.reverse();}
+  for(i=0;i<fp.length;i++){f1.push(fp[i][0],fp[i][1],z);}
+  for(i=0;i<gp.length;i++){f2.push(gp[i][0],gp[i][1],z+dir*0.03);}
+  polyN(f1,0,0,dir,frameBi);
+  polyN(f2,0,0,dir,glassBi);
+  /* mullion + sill + sky glint */
+  abox(cx-0.07,y0,z+dir*0.02-0.05,cx+0.07,y0+h*0.72,z+dir*0.06+0.05,B_STONE2);
+  abox(cx-w/2-0.2,y0-0.28,z+dir*0.02-0.12,cx+w/2+0.2,y0-0.05,z+dir*0.06+0.12,B_STONE);
+  var gl=[];
+  var gx=cx-w*0.28;
+  gl.push(gx,y0+h*0.62,z+dir*0.05, gx+w*0.2,y0+h*0.62,z+dir*0.05, gx+w*0.2,y0+h*0.86,z+dir*0.05);
+  if(dir<0)gl=[gl[6],gl[7],gl[8],gl[3],gl[4],gl[5],gl[0],gl[1],gl[2]];
+  polyN(gl,0,0,dir,B_HAZE);
+}
+function pinnacle(x,y,z,s,bi){
+  abox(x-s*0.5,y,z-s*0.5,x+s*0.5,y+s*0.9,z+s*0.5,bi);
+  cylY(x+s*0.0,y+s*1.35,z,s*0.5,s*0.9,4,B_SLATE2);
+  abox(x-s*0.1,y+s*1.75,z-s*0.1,x+s*0.1,y+s*2.0,z+s*0.1,B_STONE);
+}
+function cathedral(t){
+  var Y=PLAT_TOP;
+  /* ---- west towers ---- */
+  var tz=[[-10,-4],[4,10]];
+  for(var i=0;i<2;i++){
+    var z0=tz[i][0],z1=tz[i][1];
+    box(-34,Y,-0+z0,5,22,z1-z0,B_STONE);
+    box(-33.4,Y+22,z0+0.4,3.8,1.4,z1-z0-0.8,B_STONE2);
+    /* belfry openings on +z and +x faces */
+    if(i===1){
+      lancet(-31.5,Y+15.5,1.7,4.4,z1+0.02,1,B_STONE2,B_GLASS);
+      lancet(-31.5,Y+15.5,1.7,4.4,z0-0.02,-1,B_STONE2,B_GLASS);
+    }
+    /* corner pinnacles */
+    pinnacle(-33.6,Y+23.4,z0+0.5,0.9,B_STONE);
+    pinnacle(-33.6,Y+23.4,z1-0.5,0.9,B_STONE);
+    pinnacle(-29.6,Y+23.4,z1-0.5,0.9,B_STONE);
+    /* string courses */
+    box(-34.1,Y+8,z0-0.1,5.2,0.35,z1-z0+0.2,B_STONE2);
+    box(-34.1,Y+16,z0-0.1,5.2,0.35,z1-z0+0.2,B_STONE2);
+    shadowBox(-34,Y,z0,-29,Y+24,z1);
+  }
+  /* west facade wall between towers */
+  box(-33,Y,-4,2,19,8,B_STONE);
+  box(-33.2,Y+19,-4.4,2.4,1.2,8.8,B_STONE2);
+  /* ---- completed nave walls ---- */
+  box(-31,Y,7,29,18,1.2,B_STONE);          /* south */
+  box(-31,Y,-8.2,29,18,1.2,B_STONE);       /* north */
+  /* ashlar course lines on south wall */
+  for(var c=1;c<8;c++)box(-31,Y+c*2.2,8.19,29,0.09,0.05,B_STONE2);
+  /* plinth + string course */
+  box(-31,Y,6.8,29,1.1,1.6,B_STONE3);
+  box(-31,Y+16.4,6.9,29,0.4,1.5,B_STONE2);
+  /* lancet windows + buttresses (south) */
+  var bays=[-25,-19,-13,-7];
+  for(var b=0;b<bays.length;b++){
+    lancet(bays[b],Y+6.4,2.7,9.2,8.22,1,B_STONE2,B_GLASS);
+    /* blind arcade below */
+    abox(bays[b]-1.0,Y+2.0,8.18,bays[b]+1.0,Y+4.6,8.26,B_STONE3);
+  }
+  var but=[-28,-22,-16,-10,-4];
+  for(var k=0;k<but.length;k++){
+    var bx=but[k];
+    box(bx-0.9,Y,8.2,1.8,12.5,2.4,B_STONE);
+    box(bx-0.7,Y+12.5,8.4,1.4,2.2,1.8,B_STONE2);
+    box(bx-0.9,Y,8.2,1.8,1.0,2.8,B_STONE3);
+    /* carved ribs */
+    box(bx-0.98,Y+1.2,8.5,0.22,11.0,0.5,B_STONE2);
+    box(bx+0.76,Y+1.2,8.5,0.22,11.0,0.5,B_STONE2);
+    pinnacle(bx,Y+14.7,9.2,0.85,B_STONE);
+    /* flying buttress */
+    beam(bx,Y+13.6,10.0,bx,Y+17.4,8.1,0.75,0.95,B_STONE2);
+    beam(bx,Y+11.0,10.0,bx,Y+14.2,8.1,0.55,0.7,B_STONE3);
+    shadowBox(bx-1,Y,8.2,bx+1,Y+13,10.8);
+  }
+  /* north buttresses (silhouette) */
+  for(var k2=0;k2<but.length;k2++){
+    var nx=but[k2];
+    box(nx-0.9,Y,-10.6,1.8,12.5,2.4,B_STONE);
+    box(nx-0.7,Y+12.5,-10.2,1.4,2.2,1.8,B_STONE2);
+    pinnacle(nx,Y+14.7,-9.2,0.85,B_STONE);
+    beam(nx,Y+13.6,-10.0,nx,Y+17.4,-8.1,0.75,0.95,B_STONE2);
+  }
+  /* ---- slate pitched roof (completed west half) ---- */
+  var RX=-16.5,RL=14.6,theta=0.7316;
+  setX(RX,22,4.45,0,1);xbox(0,0,0,RL,0.28,6.0,theta,0,0,B_SLATE);
+  setX(RX,22,-4.45,0,1);xbox(0,0,0,RL,0.28,6.0,-theta,0,0,B_SLATE);
+  box(-31.2,25.85,-0.42,29.4,0.55,0.84,B_SLATE2);
+  box(-31.2,17.7,8.55,29.4,0.45,0.5,B_SLATE2);
+  box(-31.2,17.7,-9.05,29.4,0.45,0.5,B_SLATE2);
+  /* tile courses */
+  for(var r2=1;r2<8;r2++){
+    var u=r2/8;
+    var zz=lerp(0,8.9,u),yy=lerp(26,18,u);
+    setX(RX,yy+0.22,zz,0,1);xbox(0,0,0,RL,0.1,0.16,theta,0,0,B_SLATE2);
+    setX(RX,yy+0.22,-zz,0,1);xbox(0,0,0,RL,0.1,0.16,-theta,0,0,B_SLATE2);
+  }
+  /* ridge pinnacles */
+  for(var rp=0;rp<4;rp++)pinnacle(-28+rp*8,26.2,0,0.6,B_STONE2);
+  /* exposed roof truss at the broken east end of the roof */
+  beam(-2,Y,7.6,-2,25.6,0,0.42,0.42,B_WOOD2);
+  beam(-2,Y,-7.6,-2,25.6,0,0.42,0.42,B_WOOD2);
+  beam(-2,18.2,8.2,-2,18.2,-8.2,0.4,0.4,B_WOOD2);
+  beam(-2,21.5,5.0,-2,21.5,-5.0,0.34,0.34,B_WOOD2);
+  /* ---- unfinished east half ---- */
+  /* south wall, stepped build line */
+  box(-2,Y,7,6,10,1.2,B_STONE);
+  box(4,Y,7,14,11,1.2,B_STONE);
+  box(-2,Y,6.8,20,1.1,1.6,B_STONE3);
+  for(var c2=1;c2<5;c2++)box(4,Y+c2*2.2,8.19,14,0.09,0.05,B_STONE2);
+  /* north wall */
+  box(-2,Y,-8.2,8,9,1.2,B_STONE);
+  box(6,Y,-8.2,12,10,1.2,B_STONE);
+  /* east wall */
+  box(16.8,Y,-8.2,1.2,6,16.4,B_STONE);
+  /* ragged ashlar top courses */
+  for(var s=0;s<22;s++){
+    var sx2=-2+s*0.92;
+    var hh=((s*37)%5)*0.22;
+    var zz2=7.0+(((s*13)%3)-1)*0.12;
+    setX(sx2,Y+11+hh*0.5,zz2,((s*29)%7-3)*0.05,1);
+    xbox(0,0,0,0.44,0.34+hh,0.55,0.04,((s*17)%9-4)*0.05,0.03,s%3?B_STONE:B_STONE2);
+  }
+  for(var s2=0;s2<16;s2++){
+    var sx3=-2+s2*1.1;
+    setX(sx3,Y+9.2+((s2*23)%4)*0.2,-7.6,((s2*11)%7-3)*0.05,1);
+    xbox(0,0,0,0.5,0.32,0.55,0.03,((s2*19)%9-4)*0.05,0,s2%2?B_STONE:B_STONE2);
+  }
+  /* corner pier receiving the crane block */
+  box(17,Y,4.8,3,11.1,2.4,B_STONE);
+  box(17,Y+11.1,4.6,3,0.5,2.8,B_STONE2);
+  for(var cp=0;cp<5;cp++)box(17.2+cp*0.55,Y+11.6,5.0+(cp%2)*0.9,0.5,0.4,0.6,B_STONE);
+  /* the always-present target ashlar */
+  setX(18.2,12.6,6.0,0.06,1);
+  xbox(0,0,0,1.15,0.62,0.75,0,0,0,B_STONE);
+  abox(17.3,12.0,5.3,19.1,12.12,6.7,B_STONE2);
+  /* inner piers / columns */
+  var piers=[[2,5,14],[8,5,11],[14,5,13],[2,-5,12],[8,-5,15],[14,-5,9]];
+  for(var p=0;p<piers.length;p++){
+    var pp=piers[p];
+    cylY(pp[0],Y+pp[2]/2,pp[1],0.85,pp[2],8,B_STONE);
+    cylY(pp[0],Y+0.35,pp[1],1.05,0.7,8,B_STONE3);
+    cylY(pp[0],Y+pp[2]-0.3,pp[1],1.0,0.6,8,B_STONE2);
+    for(var b2=0;b2<3;b2++)cylY(pp[0],Y+2+b2*3.4,pp[1],0.9,0.16,8,B_STONE2);
+    shadowBlob(pp[0],pp[2],pp[1],1.1);
+  }
+  /* two finished arcade arches */
+  beam(2,Y+13.4,5,8,Y+13.4,5,0.7,1.5,B_STONE2);
+  beam(2,Y+13.4,-5,8,Y+13.4,-5,0.7,1.5,B_STONE2);
+  /* ---- multi level timber scaffolding (south) ---- */
+  var sx=[-2,2,6,10,14,18];
+  for(var q=0;q<sx.length;q++){
+    beam(sx[q],Y,9.7,sx[q],Y+12.6,9.7,0.26,0.26,B_WOOD2);
+    beam(sx[q],Y,11.7,sx[q],Y+12.6,11.7,0.26,0.26,B_WOOD2);
+    beam(sx[q],Y+4.2,9.7,sx[q],Y+4.2,11.7,0.2,0.2,B_WOOD);
+    beam(sx[q],Y+8.4,9.7,sx[q],Y+8.4,11.7,0.2,0.2,B_WOOD);
+    beam(sx[q],Y+12.4,9.7,sx[q],Y+12.4,11.7,0.2,0.2,B_WOOD);
+    if(q<sx.length-1){
+      beam(sx[q],Y+1.0,11.7,sx[q+1],Y+8.2,11.7,0.16,0.16,B_WOOD3);
+      beam(sx[q],Y+8.6,9.7,sx[q+1],Y+12.2,9.7,0.16,0.16,B_WOOD3);
+    }
+  }
+  for(var lv=0;lv<3;lv++){
+    var ly=Y+4.2+lv*4.2;
+    beam(-2,ly,9.7,18,ly,9.7,0.2,0.24,B_WOOD);
+    beam(-2,ly,11.7,18,ly,11.7,0.2,0.24,B_WOOD);
+  }
+  /* plank walkways */
+  box(-2.4,Y+8.3,9.4,20.8,0.22,2.7,B_WOOD);
+  box(-2.4,Y+12.3,9.4,20.8,0.22,2.7,B_WOOD);
+  for(var pl=0;pl<20;pl++)box(-2.4+pl*1.04,Y+8.52,9.4,0.08,0.03,2.7,B_WOOD3);
+  /* guard rails */
+  beam(-2.4,Y+9.5,11.9,18.4,Y+9.5,11.9,0.14,0.14,B_WOOD2);
+  beam(-2.4,Y+13.5,11.9,18.4,Y+13.5,11.9,0.14,0.14,B_WOOD2);
+  /* east return scaffold */
+  for(var e2=0;e2<4;e2++){
+    var ez=-6+e2*4;
+    beam(19.4,Y,ez,19.4,Y+9.5,ez,0.24,0.24,B_WOOD2);
+    beam(21.2,Y,ez,21.2,Y+9.5,ez,0.24,0.24,B_WOOD2);
+    beam(19.4,Y+4.6,ez,21.2,Y+4.6,ez,0.18,0.18,B_WOOD);
+  }
+  beam(19.4,Y+4.6,-6,19.4,Y+4.6,6,0.2,0.2,B_WOOD);
+  beam(21.2,Y+4.6,-6,21.2,Y+4.6,6,0.2,0.2,B_WOOD);
+  box(19.2,Y+4.7,-6.2,2.2,0.2,12.4,B_WOOD);
+  /* ladders */
+  function ladder(x,z,top,lean){
+    beam(x,0,z,x+lean,top,z,0.12,0.12,B_WOOD2);
+    beam(x+0.7,0,z,x+0.7+lean,top,z,0.12,0.12,B_WOOD2);
+    var n=Math.floor(top/0.7);
+    for(var r3=1;r3<n;r3++){
+      var u2=r3/n;
+      beam(x+lean*u2,top*u2,z,x+0.7+lean*u2,top*u2,z,0.09,0.09,B_WOOD);
+    }
+  }
+  ladder(1.0,12.4,8.6,-0.9);
+  ladder(12.0,12.4,12.6,-0.9);
+  ladder(20.6,2.0,5.0,-0.8);
+  /* crane timber platform */
+  box(8.4,Y+11.0,6.6,6.4,1.0,5.2,B_WOOD3);
+  for(var bp=0;bp<7;bp++)box(8.4+bp*0.9,Y+12.0,6.6,0.82,0.16,5.2,B_WOOD);
+  beam(8.6,Y+11.0,6.8,14.6,Y+6.0,6.8,0.22,0.22,B_WOOD3);
+  beam(8.6,Y+11.0,11.6,14.6,Y+6.0,11.6,0.22,0.22,B_WOOD3);
+  /* big shadow of the whole mass */
+  shadowBox(-34,Y,-10.6,-29,Y+24,10);
+  shadowBox(-31,Y,-8.2,-2,Y+26,8.2);
+}
+
+/* ============================================================
+   TREADWHEEL CRANE  (24 s seamless cycle)
+   ============================================================ */
+var CR_PIV={x:13,y:13.5,z:9};
+var CR_PSI0=80*PI/180,CR_PSI1=-30*PI/180;
+var CR_TIPY=18.5,CR_LEN=6.0;
+function craneState(t){
+  var psi,loadY,hasLoad,hookY;
+  if(t<6.5){psi=CR_PSI0;}
+  else if(t<11){psi=lerp(CR_PSI0,CR_PSI1,smooth((t-6.5)/4.5));}
+  else if(t<15){psi=CR_PSI1;}
+  else if(t<21){psi=lerp(CR_PSI1,CR_PSI0,smooth((t-15)/6));}
+  else psi=CR_PSI0;
+  if(t<1.6){loadY=0;hasLoad=true;}
+  else if(t<6.5){loadY=lerp(0,16,smooth((t-1.6)/4.9));hasLoad=true;}
+  else if(t<11){loadY=16;hasLoad=true;}
+  else if(t<14.5){loadY=lerp(16,12,smooth((t-11)/3.5));hasLoad=true;}
+  else if(t<15){loadY=12;hasLoad=true;}
+  else{loadY=16;hasLoad=false;}
+  if(t<1.6){hookY=lerp(2.9,1.25,smooth(t/1.6));}
+  else if(t<15){hookY=loadY+1.28;}
+  else if(t<17){hookY=lerp(13.28,17.2,smooth((t-15)/2));}
+  else if(t<21){hookY=17.2;}
+  else{hookY=lerp(17.2,2.9,smooth((t-21)/3));}
+  var wheel=TAU2*(t/6)+0.5*Math.sin(TAU2*t/12);
+  return {psi:psi,loadY:loadY,hasLoad:hasLoad,hookY:hookY,wheel:wheel};
+}
+function crane(t){
+  var Y=PLAT_TOP,st=craneState(t);
+  var psi=st.psi;
+  var tx=CR_PIV.x+CR_LEN*Math.cos(psi),tz=CR_PIV.z+CR_LEN*Math.sin(psi);
+  /* gantry frame */
+  var px=[10.5,14],pz=[7.5,10.5];
+  for(var i=0;i<2;i++)for(var j=0;j<2;j++){
+    var top=(px[i]===14)?19.0:17.6;
+    beam(px[i],Y+12,pz[j],px[i],top,pz[j],0.3,0.3,B_WOOD2);
+  }
+  beam(14,Y+12,9,14,Y+19.2,9,0.34,0.34,B_WOOD2);
+  for(var j2=0;j2<2;j2++){
+    beam(10.5,Y+12.2,pz[j2],14,Y+12.2,pz[j2],0.24,0.24,B_WOOD);
+    beam(10.5,Y+17.4,pz[j2],14,Y+17.4,pz[j2],0.22,0.22,B_WOOD);
+    beam(10.5,Y+12.2,pz[j2],14,Y+17.2,pz[j2],0.18,0.18,B_WOOD3);
+  }
+  beam(10.5,Y+17.6,7.5,10.5,Y+17.6,10.5,0.24,0.24,B_WOOD);
+  beam(14,Y+18.9,7.5,14,Y+18.9,10.5,0.24,0.24,B_WOOD);
+  /* axle + bearings */
+  beam(9.9,Y+15.5,9,13.4,Y+15.5,9,0.26,0.26,B_IRON2);
+  abox(10.2,Y+15.1,8.7,10.7,Y+15.9,9.3,B_WOOD3);
+  abox(13.2,Y+15.1,8.7,13.7,Y+15.9,9.3,B_WOOD3);
+  /* treadwheel */
+  var wc=11.5,wy=Y+15.5,wz=9,wr=2.4,seg=12;
+  for(var s=0;s<seg;s++){
+    var a0=st.wheel+s/seg*TAU2,a1=st.wheel+(s+1)/seg*TAU2;
+    var c0=Math.cos(a0),s0=Math.sin(a0),c1=Math.cos(a1),s1=Math.sin(a1);
+    /* outer rim */
+    emitQ(wc-0.55,wy+wr*c0,wz+wr*s0,wc+0.55,wy+wr*c0,wz+wr*s0,wc+0.55,wy+wr*c1,wz+wr*s1,wc-0.55,wy+wr*c1,wz+wr*s1,0,c0,s0,B_WOOD2);
+    /* inner drum surface */
+    emitQ(wc+0.55,wy+1.95*c1,wz+1.95*s1,wc+0.55,wy+1.95*c0,wz+1.95*s0,wc-0.55,wy+1.95*c0,wz+1.95*s0,wc-0.55,wy+1.95*c1,wz+1.95*s1,-c0,0,-s0,B_WOOD3);
+    /* side annulus (+x face) */
+    emitQ(wc+0.57,wy+1.95*c0,wz+1.95*s0,wc+0.57,wy+wr*c0,wz+wr*s0,wc+0.57,wy+wr*c1,wz+wr*s1,wc+0.57,wy+1.95*c1,wz+1.95*s1,1,0,0,B_WOOD);
+    /* tread */
+    var am=(a0+a1)/2;
+    setX(wc,wy+2.05*Math.cos(am),wz+2.05*Math.sin(am),0,1);
+    xbox(0,0,0,0.62,0.1,0.34,0,0,-am,B_WOOD);
+    /* spoke */
+    if(s%2===0){
+      beamL(0,0,0,0,0,0,0.1,0.1,B_WOOD3);
+      var sx0=wc+0.5,sy0=wy+0.3*Math.cos(am),sz0=wz+0.3*Math.sin(am);
+      var sx1=wc+0.5,sy1=wy+1.95*Math.cos(am),sz1=wz+1.95*Math.sin(am);
+      beam(sx0,sy0,sz0,sx1,sy1,sz1,0.14,0.14,B_WOOD2);
+    }
+  }
+  cylX(wc,wy,wz,0.42,1.5,8,B_WOOD3);
+  /* two workers walking inside the wheel */
+  for(var w=0;w<2;w++){
+    var aa=st.wheel+w*PI;
+    var wx2=wc,wy2=wy+1.55*Math.cos(aa),wz2=wz+1.55*Math.sin(aa);
+    setX(wx2,wy2-0.95,wz2,0,0.62);
+    person({x:0,y:0,z:0,yaw:PI/2,s:0.62,tunic:w?B_SAGE:B_TERRA,ph:st.wheel*3,pose:'walk',hat:'hood',legs:B_WOOD3});
+  }
+  /* rope drum */
+  cylX(12.6,Y+15.5,9,0.62,0.8,8,B_WOOD2);
+  /* jib truss */
+  beam(CR_PIV.x,CR_PIV.y,CR_PIV.z,tx,CR_TIPY,tz,0.3,0.3,B_WOOD2);
+  beam(14,Y+18.6,9,tx,CR_TIPY-0.15,tz,0.22,0.22,B_WOOD);
+  for(var v=1;v<4;v++){
+    var u3=v/4;
+    var lx2=lerp(CR_PIV.x,tx,u3),ly2=lerp(CR_PIV.y,CR_TIPY,u3),lz2=lerp(CR_PIV.z,tz,u3);
+    var ux2=lerp(14,tx,u3),uy2=lerp(Y+18.6,CR_TIPY-0.15,u3),uz2=lerp(9,tz,u3);
+    beam(lx2,ly2,lz2,ux2,uy2,uz2,0.14,0.14,B_WOOD3);
+  }
+  /* tip sheave + hook */
+  cylX(tx,CR_TIPY-0.2,tz,0.34,0.3,8,B_IRON2);
+  var hx2=tx,hz2=tz,hy2=st.hookY;
+  /* rope : drum -> mast head -> tip -> hook */
+  beam(12.6,Y+16.1,9,14,Y+18.9,9,0.09,0.09,B_ROPE);
+  beam(14,Y+18.9,9,tx,CR_TIPY-0.2,tz,0.09,0.09,B_ROPE);
+  beam(tx,CR_TIPY-0.2,tz,hx2,hy2,hz2,0.09,0.09,B_ROPE);
+  abox(hx2-0.16,hy2-0.3,hz2-0.12,hx2+0.16,hy2+0.1,hz2+0.12,B_IRON2);
+  /* load */
+  if(st.hasLoad){
+    var by=st.loadY;
+    var bx2=tx,bz2=tz;
+    /* slings */
+    beam(hx2,hy2-0.2,hz2,bx2-0.9,by+1.1,bz2-0.5,0.07,0.07,B_ROPE);
+    beam(hx2,hy2-0.2,hz2,bx2+0.9,by+1.1,bz2+0.5,0.07,0.07,B_ROPE);
+    setX(bx2,by+0.6,bz2,0.05,1);
+    xbox(0,0,0,1.15,0.62,0.75,0,0,0,B_STONE);
+    xbox(0,0.3,0,1.2,0.16,0.8,B_STONE2);
+    abox(-0.9,-0.62,-0.6,0.9,-0.5,0.6,B_STONE3);
+    shadowBlob(bx2,by+1.2,bz2,1.2);
+  }else{
+    /* waiting block on the stack (t in [15,24]) */
+    if(t>=15){
+      setX(14.04,0.6,14.91,0.05,1);
+      xbox(0,0,0,1.15,0.62,0.75,0,0,0,B_STONE);
+      xbox(0,0.3,0,1.2,0.16,0.8,B_STONE2);
+    }
+  }
+  /* pickup stack of ashlars */
+  for(var s2=0;s2<5;s2++){
+    var ox2=(s2%2)*1.3-0.6,oz2=((s2/2)|0)*0.9-0.4;
+    setX(14.04+ox2,0.32+((s2/4)|0)*0.66,14.91+oz2,(s2*0.21)-0.1,1);
+    xbox(0,0,0,1.1,0.32,0.72,0,0,0,s2%2?B_STONE:B_STONE2);
+  }
+  shadowBox(12.6,0,13.6,15.6,1.4,16.2);
+  /* block stack shadow + crane shadow */
+  shadowBox(10.5,Y+12,7.5,14,Y+19,10.5);
+}
+
+/* ============================================================
+   PEOPLE
+   ============================================================ */
+function person(o){
+  var tunic=o.tunic,ph=o.ph||0,pose=o.pose||'idle',s=o.s||1;
+  var sa=Math.sin(ph),ca=Math.cos(ph);
+  var legA=0,legB=0,armA=0.08,armB=0.08,lean=0,headT=0;
+  if(pose==='walk'){legA=sa*0.62;legB=-sa*0.62;armA=-sa*0.5;armB=sa*0.5;}
+  else if(pose==='carry'){legA=sa*0.5;legB=-sa*0.5;armA=0.62+sa*0.07;armB=0.62-sa*0.07;}
+  else if(pose==='mallet'){
+    legA=0.14;legB=-0.14;armA=1.2;
+    var u=frac(ph/TAU2);
+    armB=(u<0.7)?lerp(0.95,-2.5,smooth(u/0.7)):lerp(-2.5,0.95,Math.pow((u-0.7)/0.3,2));
+  }
+  else if(pose==='plane'){armA=1.05+sa*0.5;armB=1.05+sa*0.5;lean=0.2+sa*0.05;legA=0.16;legB=-0.16;}
+  else if(pose==='inspect'){armA=1.3+Math.sin(ph*0.5)*0.05;armB=1.3;headT=0.3;}
+  else if(pose==='crank'){armA=Math.sin(ph)*0.9+0.7;armB=Math.sin(ph+PI)*0.9+0.7;legA=0.22;legB=-0.22;}
+  else if(pose==='wave'){armA=0.15;armB=-2.5+Math.sin(ph*2)*0.3;headT=-0.1;}
+  else if(pose==='carryup'){legA=sa*0.4;legB=-sa*0.4;armA=0.9;armB=0.9;}
+  else {armA=0.08+sa*0.05;armB=0.08-sa*0.05;}
+  var legC=o.legs||B_WOOD3,skin=o.skin||B_SKIN;
+  /* legs */
+  limbX(-0.17,0.92,0,0.12,0.46,0.13,legA,legC);
+  limbX(0.17,0.92,0,0.12,0.46,0.13,legB,legC);
+  /* torso */
+  taper(0,1.2,0,0.24,0.16,0.29,0.18,0.64,tunic,lean);
+  xbox(0,0.94,0,0.27,0.06,0.19,0,0,0,B_WOOD3);
+  /* arms */
+  limbX(-0.33,1.44,0,0.09,0.34,0.10,armB,tunic);
+  limbX(0.33,1.44,0,0.09,0.34,0.10,armA,tunic);
+  var hbx=-0.33,hby=1.44-0.68*Math.cos(armB),hbz=-0.68*Math.sin(armB);
+  var hax=0.33,hay=1.44-0.68*Math.cos(armA),haz=-0.68*Math.sin(armA);
+  xbox(hbx,hby,hbz,0.1,0.1,0.1,0,0,0,skin);
+  xbox(hax,hay,haz,0.1,0.1,0.1,0,0,0,skin);
+  /* neck + head */
+  xbox(lean*0.4,1.56,0,0.1,0.08,0.1,0,0,0,skin);
+  xbox(lean*0.7,1.78,0.02,0.2,0.21,0.19,headT*0.5,0,0,skin);
+  xbox(lean*0.7,1.84,-0.06,0.21,0.17,0.14,headT*0.5,0,0,B_HAIR);
+  xbox(lean*0.7,1.76,0.2,0.05,0.05,0.05,0,0,0,skin);
+  /* hat */
+  var hat=o.hat||'hood';
+  if(hat==='wide'){
+    cylY(lean*0.7,1.99,0,0.44,0.06,8,B_WOOD2);
+    cylY(lean*0.7,2.1,0,0.22,0.2,8,B_WOOD2);
+  }else if(hat==='coif'){
+    xbox(lean*0.7,1.9,0,0.22,0.16,0.21,0,0,0,o.hatCol||B_PARCH);
+  }else if(hat==='cap'){
+    xbox(lean*0.7,1.96,0.03,0.22,0.09,0.22,0,0,0,o.hatCol||B_TERRA);
+    xbox(lean*0.7,1.93,0.24,0.2,0.03,0.1,0,0,0,o.hatCol||B_TERRA);
+  }else{
+    xbox(lean*0.7,1.92,-0.02,0.23,0.17,0.22,0,0,0,o.hatCol||tunic);
+  }
+  /* tools */
+  if(o.tool==='mallet'){
+    var ddx=0,ddy=-Math.cos(armB),ddz=-Math.sin(armB);
+    beamL(hbx,hby,hbz,hbx+ddx*0.5,hby+ddy*0.5,hbz+ddz*0.5,0.07,0.07,B_WOOD2);
+    xbox(hbx,hby+ddy*0.56,hbz+ddz*0.56,0.19,0.1,0.1,armB,0,0,B_IRON2);
+    /* chisel in the other hand */
+    beamL(hax,hay,haz,hax+0.05,hay-0.42,haz-0.16,0.05,0.05,B_IRON);
+  }else if(o.tool==='plane'){
+    xbox(hax+0.1,hay-0.1,haz-0.2,0.26,0.1,0.14,0,0,0,B_WOOD2);
+    xbox(hax+0.1,hay+0.02,haz-0.2,0.1,0.08,0.1,0,0,0,B_WOOD3);
+  }else if(o.tool==='bucket'){
+    cylY(hax,hay-0.28,haz,0.2,0.3,7,B_IRON2);
+    beamL(hax,hay,haz,hax,hay-0.14,haz,0.04,0.04,B_IRON);
+  }else if(o.tool==='scroll'){
+    xbox((hax+hbx)/2,(hay+hby)/2-0.05,(haz+hbz)/2,0.3,0.02,0.22,0.5,0,0,B_PARCH);
+  }else if(o.tool==='staff'){
+    beamL(hax,hay+0.5,haz,hax,hay-0.9,haz,0.06,0.06,B_WOOD2);
+  }
+}
+function mason(x,z,yaw,ph,tunic,hat){
+  var bx=x+Math.sin(yaw)*1.25,bz=z+Math.cos(yaw)*1.25;
+  setX(bx,0,bz,yaw,1);
+  xbox(0,0.34,0,0.95,0.34,0.62,0,0.25,0,B_STONE2);
+  abox(-0.95,0,-0.62,0.95,0.12,0.62,B_STONE3);
+  setX(x,0,z,yaw,1.06);
+  person({tunic:tunic,ph:ph,pose:'mallet',hat:hat,tool:'mallet',legs:B_WOOD3,hatCol:B_WOOD2});
+  shadowBlob(x,1.9,z,0.55);
+  /* stone dust puffs on each strike */
+  var u=frac(ph/TAU2),age=u*1.15;
+  for(var j=0;j<2;j++){
+    var a2=age+j*1.15;
+    if(a2<1.1){
+      var k=a2/1.1;
+      var wx3=bx+Math.sin(yaw)*0.5+0.5*k+0.25*Math.sin(a2*7+j),
+          wy3=1.05+0.85*k, wz3=bz+Math.cos(yaw)*0.5+0.3*k;
+      puff(wx3,wy3,wz3,0.22+0.5*k,B_STONE,(1-k)*0.5,j*3.1+ph);
+    }
+  }
+}
+function carpenter(x,z,yaw,ph){
+  setX(x,0,z,yaw,1);
+  /* sawhorses */
+  for(var i=0;i<2;i++){
+    var ox2=-2.4+i*4.8;
+    beam(ox2-0.5,0,0.5,ox2+0.5,1.05,0.28,0.12,0.12,B_WOOD2);
+    beam(ox2+0.5,0,0.5,ox2-0.5,1.05,0.28,0.12,0.12,B_WOOD2);
+    beam(ox2-0.6,1.05,0.2,ox2+0.6,1.05,0.2,0.14,0.14,B_WOOD);
+    beam(ox2-0.5,0,-0.5,ox2+0.5,1.05,-0.28,0.12,0.12,B_WOOD2);
+    beam(ox2+0.5,0,-0.5,ox2-0.5,1.05,-0.28,0.12,0.12,B_WOOD2);
+    beam(ox2-0.6,1.05,-0.2,ox2+0.6,1.05,-0.2,0.14,0.14,B_WOOD);
+  }
+  /* long beam being planed */
+  xbox(0,1.2,0,3.4,0.2,0.26,0,0,0,B_WOOD);
+  xbox(0,1.41,0,3.4,0.03,0.27,0,0,0,B_WOOD2);
+  /* plane sliding */
+  var pz=Math.sin(ph)*1.5;
+  xbox(pz,1.52,0,0.3,0.12,0.16,0,0,0,B_WOOD3);
+  /* shavings */
+  for(var s=0;s<4;s++){
+    var u2=frac(ph/TAU2+s*0.25);
+    var sx2=pz+0.3+u2*1.4, sy2=1.5+Math.sin(u2*PI)*0.55, sz2=0.2+u2*0.7;
+    xbox(sx2,sy2,sz2,0.09,0.05,0.09,u2*6,s*1.3,u2*4,B_WOOD);
+  }
+  setX(x+Math.sin(yaw)*0.0,0,z+Math.cos(yaw)*1.05,yaw,1.02);
+  person({tunic:B_SAGE,ph:ph,pose:'plane',hat:'cap',tool:'plane',hatCol:B_TERRA,legs:B_WOOD3});
+  shadowBlob(x,1.9,z,0.6);
+}
+function monk(x,z,yaw,ph){
+  setX(x,0,z,yaw,1);
+  /* trestle table */
+  beam(-1.6,0,0.9,-1.6,1.0,0.9,0.14,0.14,B_WOOD2);
+  beam(1.6,0,0.9,1.6,1.0,0.9,0.14,0.14,B_WOOD2);
+  beam(-1.6,0,-0.9,-1.6,1.0,-0.9,0.14,0.14,B_WOOD2);
+  beam(1.6,0,-0.9,1.6,1.0,-0.9,0.14,0.14,B_WOOD2);
+  xbox(0,1.05,0,1.9,0.12,1.1,0,0,0,B_WOOD);
+  /* parchment plans */
+  xbox(-0.4,1.18,0,0.75,0.02,0.5,0,0.12,0,B_PARCH);
+  xbox(0.6,1.18,0.1,0.5,0.02,0.42,0,-0.3,0,B_PARCH);
+  for(var i=0;i<5;i++)xbox(-0.9+i*0.3,1.2,0,0.05,0.01,0.4,0,0.12,0,B_STONE3);
+  xbox(1.3,1.25,-0.3,0.12,0.1,0.12,0,0,0,B_CHAR);
+  setX(x+Math.sin(yaw)*1.5,0,z+Math.cos(yaw)*1.5,yaw+PI,1.08);
+  person({tunic:B_WOOD3,ph:ph,pose:'inspect',hat:'coif',tool:'scroll',hatCol:B_PARCH,legs:B_CHAR});
+  shadowBlob(x,2.0,z,0.6);
+}
+
+/* ============================================================
+   YARD PROPS
+   ============================================================ */
+function stoneStack(x,z,n,seed){
+  for(var i=0;i<n;i++){
+    var lx=((i*37+seed)%5-2)*0.55,lz=((i*53+seed)%3-1)*0.7;
+    var ly=0.3+((i/6)|0)*0.62;
+    setX(x+lx,ly,z+lz,((i*29)%9-4)*0.06,1);
+    xbox(0,0,0,1.05,0.31,0.68,0.02,((i*17)%7-3)*0.05,0.02,i%3?B_STONE:B_STONE2);
+  }
+  shadowBox(x-1.8,0,z-1.4,x+1.8,0.6+n*0.06,z+1.4);
+}
+function timberPile(x,z,ph){
+  for(var r=0;r<3;r++)for(var i=0;i<4-r;i++){
+    var ox=(i-(3-r)/2)*0.72,oy=0.34+r*0.62;
+    setX(x+ox,oy,z,ph,1);
+    xbox(0,0,0,0.34,0.3,1.9,0,0,0,r%2?B_WOOD:B_WOOD2);
+  }
+  shadowBox(x-2,0,z-2,x+2,0.4,z+2);
+}
+function barrel(x,z,s,bi){
+  setX(x,0,z,0,s);
+  cylY(0,0.5,0,0.42,1.0,8,bi||B_WOOD2);
+  cylY(0,0.28,0,0.45,0.1,8,B_IRON2);
+  cylY(0,0.74,0,0.45,0.1,8,B_IRON2);
+  cylY(0,1.0,0,0.36,0.06,8,B_WOOD3);
+  shadowBlob(x,1.0,z,0.5);
+}
+function workshop(x,z,ph,t){
+  setX(x,0,z,ph,1);
+  xbox(0,1.3,0,3.4,1.3,2.4,B_WOOD2);
+  for(var i=0;i<5;i++)xbox(-3.2+i*1.35,1.3,2.42,0.1,2.6,0.08,0,0,0,B_WOOD3);
+  xbox(0,2.6,0,3.7,0.16,2.7,B_WOOD3);
+  /* terracotta roof */
+  setX(x,0,z,ph,1);
+  xbox(0,3.25,0,3.95,0.75,0.18,0,0,0,B_TERRA);
+  xbox(0,3.25,0,0.18,0.75,2.95,0,0,0,B_TERRA);
+  xbox(0,3.95,0,4.05,0.14,0.3,0,0,0,B_TERRA);
+  xbox(-1.1,3.6,1.0,0.3,0.9,0.3,0,0,0,B_STONE3);
+  xbox(1.4,1.0,2.45,0.6,2.0,0.1,0,0,0,B_WOOD3);
+  xbox(-1.6,1.9,2.45,0.8,0.7,0.1,0,0,0,B_GLASS);
+  /* work bench + tools */
+  xbox(-1.6,0.55,3.3,1.3,0.12,0.6,0,0,0,B_WOOD);
+  beam(-2.6,0,3.1,-2.6,0.55,3.1,0.12,0.12,B_WOOD3);
+  beam(-0.6,0,3.1,-0.6,0.55,3.1,0.12,0.12,B_WOOD3);
+  shadowBox(x-4,0,z-3,x+4,4,z+4);
+  /* chimney smoke */
+  var cx2=x+Math.cos(ph)*(-1.1)-Math.sin(ph)*1.0, cz2=z+Math.sin(ph)*(-1.1)+Math.cos(ph)*1.0;
+  for(var s=0;s<6;s++){
+    var u2=frac(t/24*6+s/6);
+    var hh=u2*5.2;
+    puff(cx2+Math.sin(u2*5+s)*0.7+u2*1.6,4.6+hh,cz2+Math.cos(u2*4+s)*0.5,0.3+u2*1.1,B_HAZE,(1-u2)*0.34,s*2.3);
+  }
+}
+function brazier(x,z,t){
+  setX(x,0,z,0,1);
+  cylY(0,0.5,0,0.55,1.0,8,B_IRON2);
+  cylY(0,1.05,0,0.72,0.22,8,B_IRON2);
+  cylY(0,1.18,0,0.6,0.1,8,B_CHAR);
+  var fl=0.7+0.3*Math.sin(TAU2*t/24*17)+0.15*Math.sin(TAU2*t/24*29+1.3);
+  for(var i=0;i<4;i++){
+    var a=i/4*TAU2+t*2;
+    xbox(Math.cos(a)*0.24,1.3+fl*0.12,Math.sin(a)*0.24,0.2,0.22*fl,0.2,0,a,0,i%2?B_EMBER:B_GLOW);
+  }
+  xbox(0,1.36,0,0.26,0.34*fl,0.26,0,t*3,0,B_GLOW);
+  /* sparks */
+  for(var s=0;s<7;s++){
+    var u2=frac(t/24*12+s/7);
+    var hh=u2*3.4;
+    var sx2=Math.sin(s*2.7+u2*6)*0.7*u2, sz2=Math.cos(s*1.9+u2*5)*0.7*u2;
+    var p=alloc();
+    var wx3=x+sx2,wy3=1.4+hh,wz3=z+sz2;
+    pAdd(p,wx3-0.05,wy3,wz3);pAdd(p,wx3+0.05,wy3,wz3);pAdd(p,wx3+0.05,wy3+0.12,wz3);pAdd(p,wx3-0.05,wy3+0.12,wz3);
+    p.d=D0*wx3+D1*wy3+D2*wz3;p.s=SHADES[B_GLOW*NS+11];p.a=(1-u2);polys.push(p);
+  }
+  /* embers glow pool */
+  var gg=ctx.createRadialGradient(0,0,1,0,0,1);
+  shadowBlob(x,1.2,z,0.8);
+}
+function trough(x,z,t){
+  setX(x,0,z,0.3,1);
+  xbox(0,0.35,0,1.5,0.35,0.6,B_WOOD2);
+  xbox(0,0.62,0,1.4,0.1,0.5,B_WATER);
+  for(var i=0;i<4;i++){
+    var u2=frac(t/24*8+i/4);
+    var rx2=-1.2+u2*2.4;
+    xbox(rx2,0.68,Math.sin(u2*9+i)*0.16,0.3,0.02,0.06,0,0,0,B_HAZE);
+  }
+  beam(-1.3,0,0.5,-1.3,0.5,0.5,0.12,0.12,B_WOOD3);
+  shadowBlob(x,0.7,z,1.4);
+}
+function fence(x0,z0,x1,z1,n){
+  for(var i=0;i<=n;i++){
+    var u=i/n,x=lerp(x0,x1,u),z=lerp(z0,z1,u);
+    beam(x,0,z,x,1.1,z,0.14,0.14,B_WOOD2);
+  }
+  beam(x0,0.85,z0,x1,0.85,z1,0.1,0.1,B_WOOD);
+  beam(x0,0.45,z0,x1,0.45,z1,0.1,0.1,B_WOOD);
+}
+
+/* ============================================================
+   OX + CART
+   ============================================================ */
+function oxcart(t){
+  var u=t/24;
+  var p=roadAt(u);
+  var l=Math.sqrt(p.dx*p.dx+p.dz*p.dz)||1;
+  var tx=p.dx/l,tz=p.dz/l;
+  var yaw=Math.atan2(-tz,tx);
+  var dist=u*ROAD_TOTAL;
+  /* cart */
+  setX(p.x,0,p.z,yaw,1);
+  xbox(0,1.05,0,2.0,0.22,1.05,0,0,0,B_WOOD2);
+  xbox(0,1.35,1.0,2.0,0.42,0.12,0,0,0,B_WOOD);
+  xbox(0,1.35,-1.0,2.0,0.42,0.12,0,0,0,B_WOOD);
+  xbox(-1.9,1.35,0,0.12,0.42,1.05,0,0,0,B_WOOD);
+  for(var i=0;i<4;i++)xbox(-1.6+i*1.05,1.0,1.02,0.1,0.7,0.1,0,0,0,B_WOOD3);
+  for(var i2=0;i2<4;i2++)xbox(-1.6+i2*1.05,1.0,-1.02,0.1,0.7,0.1,0,0,0,B_WOOD3);
+  /* shafts */
+  beam(1.8,0.95,0.7,4.6,1.15,0.55,0.12,0.12,B_WOOD2);
+  beam(1.8,0.95,-0.7,4.6,1.15,-0.55,0.12,0.12,B_WOOD2);
+  /* load of cut stone */
+  for(var s=0;s<6;s++){
+    var ox2=-1.3+(s%3)*1.25,oz2=-0.5+((s/3)|0)*1.0,oy2=1.42+((s/3)|0)*0.02;
+    xbox(ox2,oy2+0.3,oz2,0.58,0.3,0.44,0,(s*0.2)-0.2,0,s%2?B_STONE:B_STONE2);
+  }
+  xbox(-0.4,2.05,0,0.6,0.3,0.5,0,0.4,0,B_STONE);
+  /* wheels */
+  var spin=dist/1.05;
+  for(var w=0;w<2;w++){
+    var wz2=w?1.16:-1.16;
+    setX(p.x,0,p.z,yaw,1);
+    var cxx=Math.cos(yaw),sxx=Math.sin(yaw);
+    var wxx=p.x+cxx*0+ sxx*wz2, wzz=p.z-cxx*0+ sxx*0;
+    /* build wheel in local space then rotate : use xbox spokes */
+    setX(p.x,0,p.z,yaw,1);
+    for(var k=0;k<8;k++){
+      var a=k/8*TAU2+spin;
+      var ly2=1.05+Math.cos(a)*0.5, lz2=wz2+Math.sin(a)*0.5;
+      xbox(0,ly2,lz2,0.9,0.1,0.1,0,0,-a,B_WOOD3);
+    }
+    /* rim : torus approx via 8 boxes */
+    for(var k2=0;k2<10;k2++){
+      var a2=k2/10*TAU2;
+      var ry2=1.05+Math.cos(a2)*1.0, rz2=wz2+Math.sin(a2)*1.0;
+      xbox(0,ry2,rz2,0.14,0.16,0.24,0,0,-a2,B_WOOD2);
+    }
+    xbox(0,1.05,wz2,0.2,0.2,0.2,0,0,0,B_IRON2);
+  }
+  /* ox */
+  var op=roadAt(u+5.4/ROAD_TOTAL);
+  var ol=Math.sqrt(op.dx*op.dx+op.dz*op.dz)||1;
+  var oyaw=Math.atan2(-op.dz/ol,op.dx/ol);
+  var oph=dist/1.6;
+  setX(op.x,0,op.z,oyaw,1);
+  xbox(0,1.35,0,1.5,0.62,0.62,0,0,0,B_OX);
+  xbox(-0.5,1.95,0,0.55,0.24,0.44,0,0,0,B_OX);
+  xbox(0.2,1.05,0,1.3,0.2,0.5,0,0,0,B_OX2);
+  xbox(1.5,1.6,0,0.45,0.36,0.34,0,0,0.25,B_OX);
+  xbox(1.95,1.5,0,0.44,0.27,0.27,0,0,0,B_OX);
+  xbox(2.32,1.4,0,0.17,0.17,0.21,0,0,0,B_OX2);
+  xbox(2.0,1.78,0.3,0.06,0.06,0.24,0,0.6,0,B_WHITE);
+  xbox(2.0,1.78,-0.3,0.06,0.06,0.24,0,-0.6,0,B_WHITE);
+  xbox(1.6,1.86,0.36,0.14,0.08,0.14,0,0,0.5,B_OX2);
+  xbox(1.6,1.86,-0.36,0.14,0.08,0.14,0,0,-0.5,B_OX2);
+  var ls=Math.sin(oph)*0.5;
+  limbX(1.0,1.05,0.42,0.14,0.52,0.14,ls,B_OX2);
+  limbX(1.0,1.05,-0.42,0.14,0.52,0.14,-ls,B_OX2);
+  limbX(-1.0,1.05,0.42,0.14,0.52,0.14,-ls,B_OX2);
+  limbX(-1.0,1.05,-0.42,0.14,0.52,0.14,ls,B_OX2);
+  beamL(-1.5,1.65,0,-1.8,0.75,0.12+Math.sin(oph*0.5)*0.1,0.07,0.07,B_OX2);
+  xbox(1.15,1.9,0,0.15,0.11,0.9,0,0,0,B_WOOD2);
+  beamL(1.15,1.9,0.85,2.4,1.2,1.3,0.06,0.06,B_ROPE);
+  beamL(1.15,1.9,-0.85,2.4,1.2,-1.3,0.06,0.06,B_ROPE);
+  shadowBlob(op.x,2.0,op.z,1.6);
+  shadowBlob(p.x,1.6,p.z,1.9);
+  /* teamster walking beside the cart */
+  var tp=roadAt(u+1.6/ROAD_TOTAL);
+  var side=2.6;
+  var txx=tp.x+(-tp.dz/ol)*0+Math.cos(yaw)*0;
+  setX(tp.x+Math.sin(yaw+PI/2)*side,0,tp.z+Math.cos(yaw+PI/2)*side,yaw+PI/2,1.02);
+  person({tunic:B_OCHRE,ph:dist/1.5,pose:'walk',hat:'wide',legs:B_WOOD3,hatCol:B_WOOD2});
+  shadowBlob(tp.x+Math.sin(yaw+PI/2)*side,1.9,tp.z+Math.cos(yaw+PI/2)*side,0.55);
+}
+
+/* ============================================================
+   EFFECTS + POST
+   ============================================================ */
+var glowGrad=null,brazGrad=null;
+function postFX(t){
+  var sx=OX+SC*(R0*6+ R2*26), sy=OY-SC*(U0*6+U1*(1.4-TY)+U2*26);
+  if(!glowGrad){
+    glowGrad=ctx.createRadialGradient(88,56,10,88,56,430);
+    glowGrad.addColorStop(0,'rgba(255,216,150,0.22)');
+    glowGrad.addColorStop(0.45,'rgba(255,196,120,0.08)');
+    glowGrad.addColorStop(1,'rgba(255,180,100,0)');
+  }
+  ctx.globalCompositeOperation='lighter';
+  ctx.fillStyle=glowGrad;ctx.fillRect(0,0,BW,BH);
+  /* god rays */
+  ctx.globalAlpha=0.045+0.015*Math.sin(TAU2*t/24*5);
+  ctx.fillStyle='#ffe0a8';
+  ctx.beginPath();ctx.moveTo(88,56);ctx.lineTo(300,360);ctx.lineTo(430,360);ctx.closePath();ctx.fill();
+  ctx.beginPath();ctx.moveTo(88,56);ctx.lineTo(60,360);ctx.lineTo(150,360);ctx.closePath();ctx.fill();
+  ctx.globalAlpha=1;
+  /* brazier dynamic light pool */
+  var fl=0.72+0.28*Math.sin(TAU2*t/24*17)+0.14*Math.sin(TAU2*t/24*29+1.3);
+  if(!brazGrad){
+    brazGrad=ctx.createRadialGradient(sx,sy,1,sx,sy,70);
+    brazGrad.addColorStop(0,'rgba(255,170,70,0.55)');
+    brazGrad.addColorStop(0.4,'rgba(255,130,50,0.18)');
+    brazGrad.addColorStop(1,'rgba(255,110,40,0)');
+  }
+  ctx.globalAlpha=fl;ctx.fillStyle=brazGrad;
+  ctx.beginPath();ctx.arc(sx,sy,70,0,TAU2);ctx.fill();
+  ctx.globalAlpha=1;
+  ctx.globalCompositeOperation='source-over';
+  /* cool atmospheric fill from the north-east */
+  var cf=ctx.createLinearGradient(BW,BH*0.3,0,BH);
+  cf.addColorStop(0,'rgba(46,66,124,0.16)');
+  cf.addColorStop(0.6,'rgba(46,66,124,0.04)');
+  cf.addColorStop(1,'rgba(30,40,80,0.10)');
+  ctx.fillStyle=cf;ctx.fillRect(0,0,BW,BH);
+  /* warm bounce on the sunlit ground */
+  var wf=ctx.createLinearGradient(0,BH*0.55,BW*0.5,BH);
+  wf.addColorStop(0,'rgba(255,206,140,0)');
+  wf.addColorStop(1,'rgba(255,206,140,0.07)');
+  ctx.fillStyle=wf;ctx.fillRect(0,0,BW,BH);
+}
+
+/* ============================================================
+   SCENE ASSEMBLY
+   ============================================================ */
+function yard(t){
+  /* background houses + trees behind the cathedral */
+  for(var i=0;i<HOUSES.length;i++)house(HOUSES[i][0],HOUSES[i][1],HOUSES[i][2],HOUSES[i][0]*0.1);
+  for(var k=0;k<TREES.length;k++)tree(TREES[k][0],TREES[k][1],TREES[k][2],k*1.7,t);
+  for(var s=0;s<SHEEP.length;s++)sheep(SHEEP[s][0],SHEEP[s][1],SHEEP[s][2],t);
+  /* workshops */
+  workshop(-30,30,0.35,t);
+  workshop(34,34,-0.5,t);
+  /* props */
+  stoneStack(-8,14,7,3);
+  stoneStack(0,15.4,6,8);
+  stoneStack(22,12.5,8,5);
+  stoneStack(-22,13.5,5,11);
+  timberPile(-26,18,0.2);
+  timberPile(-14,34,0.6);
+  barrel(-4,13.2,1,B_WOOD2);
+  barrel(-2.8,13.6,0.8,B_WOOD);
+  barrel(26,26,1,B_WOOD2);
+  barrel(-32,24,0.9,B_WOOD);
+  trough(-18,32,t);
+  brazier(20,26,t);
+  fence(-34,40,-16,46,5);
+  fence(24,40,34,32,4);
+  /* scaffolding materials */
+  stoneStack(6,10.6,3,2);
+  barrel(16.5,10.4,0.7,B_WOOD2);
+  /* mortar bucket on walkway */
+  setX(9,YW(),10.6,0,1);
+  cylY(0,0.2,0,0.22,0.34,7,B_IRON2);
+  /* ladders of planks leaning */
+  beam(-6,0,12.4,-6,4.4,10.2,0.5,0.16,B_WOOD);
+  beam(-5.4,0,12.4,-5.4,4.4,10.2,0.5,0.16,B_WOOD);
+}
+function YW(){return PLAT_TOP+8.52;}
+
+function people(t){
+  /* 4 stonemasons */
+  mason(-10,23.5,0.5,TAU2*t/24*4+0.0,B_TERRA,'cap');
+  mason(-4,25.5,2.4,TAU2*t/24*4+1.7,B_SAGE,'wide');
+  mason(2,23.0,-0.6,TAU2*t/24*4+3.1,B_OCHRE,'cap');
+  mason(8,25.0,3.6,TAU2*t/24*4+4.4,B_BLUE,'hood');
+  /* carpenter */
+  carpenter(-20,28.5,PI,TAU2*t/24*6);
+  /* master builder / monk */
+  monk(14,28.5,PI,TAU2*t/24*2);
+  /* ground carrier */
+  var cu=0.5+0.5*Math.sin(TAU2*t/24*2);
+  var cxp=lerp(-14,10,cu),czp=lerp(19,21,cu);
+  var cdir=Math.cos(TAU2*t/24*2)>=0?0:PI;
+  setX(cxp,0,czp,cdir,1.0);
+  person({tunic:B_TERRA,ph:TAU2*t/24*10,pose:'carry',hat:'wide',tool:'bucket',legs:B_WOOD3,hatCol:B_WOOD2});
+  shadowBlob(cxp,1.9,czp,0.55);
+  /* scaffold walkers carrying mortar */
+  for(var i=0;i<2;i++){
+    var wv=Math.sin(TAU2*t/24*2+i*PI);
+    var amp=Math.abs(Math.cos(TAU2*t/24*2+i*PI));
+    var wx2=lerp(0,16,0.5+0.5*wv), wz2=10.6, wy2=PLAT_TOP+8.52;
+    var face=Math.cos(TAU2*t/24*2+i*PI)>=0?PI/2:-PI/2;
+    setX(wx2,wy2,wz2,face,0.98);
+    person({tunic:i?B_SAGE:B_OCHRE,ph:TAU2*t/24*12,pose:'carryup',hat:'cap',tool:'bucket',legs:B_WOOD3,hatCol:B_TERRA,
+            legAmp:amp});
+    shadowBlob(wx2,wy2+1.8,wz2,0.5);
+  }
+  /* foreman on the wall top */
+  setX(3,PLAT_TOP+11,7.6,2.2,1.05);
+  person({tunic:B_PARCH,ph:TAU2*t/24*3,pose:'wave',hat:'coif',tool:'staff',hatCol:B_PARCH,legs:B_CHAR});
+  shadowBlob(3,PLAT_TOP+12.8,7.6,0.5);
+  /* worker on the east scaffold */
+  setX(19.9,PLAT_TOP+4.8,1.5,-PI/2,0.95);
+  person({tunic:B_BLUE,ph:TAU2*t/24*5,pose:'crank',hat:'cap',legs:B_WOOD3,hatCol:B_WOOD2});
+}
+
+/* ============================================================
+   RENDER
+   ============================================================ */
+function flush(){
+  polys.sort(function(a,b){return b.d-a.d;});
+  for(var i=0;i<polys.length;i++){
+    var p=polys[i];
+    ctx.globalAlpha=p.a;
+    ctx.fillStyle=p.s;
+    ctx.beginPath();
+    ctx.moveTo(p.px[0],p.py[0]);
+    for(var j=1;j<p.n;j++)ctx.lineTo(p.px[j],p.py[j]);
+    ctx.closePath();ctx.fill();
+  }
+  ctx.globalAlpha=1;
+}
+function beginFrame(){
+  for(var i=0;i<polys.length;i++)pool.push(polys[i]);
+  polys.length=0;
+}
+function render(sec){
+  var t=((sec%24)+24)%24;
+  beginFrame();
+  ctx.globalCompositeOperation='source-over';
+  ctx.drawImage(skyC,0,0);
+  drawClouds(t);
+  drawBirds(t);
+  terrain(t);
+  cathedral(t);
+  crane(t);
+  yard(t);
+  people(t);
+  oxcart(t);
+  flush();
+  postFX(t);
+  sctx.imageSmoothingEnabled=false;
+  sctx.drawImage(buf,0,0,BW,BH,0,0,1920,1080);
+}
+
+/* ---------------- boot ---------------- */
+buildSky();
+render(0);
+var wallStart=0;
+function frame(now){
+  if(!wallStart)wallStart=now;
+  render((now-wallStart)/1000);
+  requestAnimationFrame(frame);
+}
+window.renderAt=function(s){
+  var v=typeof s==='number'?s:0;
+  wallStart=(typeof performance!=='undefined'?performance.now():Date.now())-v*1000;
+  render(v);
+  return stage;
+};
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

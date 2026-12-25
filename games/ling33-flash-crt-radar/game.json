@@ -1,0 +1,19 @@
+{
+  "slug": "ling33-flash-crt-radar",
+  "title": "CRT Phosphor Radar Planet (GLSL)",
+  "category": "visuals",
+  "model": "Ling-3.3-Flash",
+  "version": "December 2026",
+  "summary": "Curved retro CRT glass monitor with P31 emerald phosphor persistence, scanlines, rotating 3D wireframe continents, satellite orbits, and a blazing radar sweep.",
+  "description": "Single-file offline WebGL2/GLSL radar CRT simulation by Ling-3.3-Flash (`Ling-3.3-flash-1225`) with zero external assets. Combines barrel-distorted CRT glass reflections, multi-frame phosphor decay trails, procedural 3D wireframe globe geometry, orbital rings, and live radar pulse sweeps.",
+  "accent": "#34ff8a",
+  "tags": [
+    "GLSL",
+    "WebGL2",
+    "CRT Shader",
+    "P31 Phosphor",
+    "Single-File"
+  ],
+  "cover": "cover.png",
+  "checkpoint": "Ling-3.3-flash-1225"
+}

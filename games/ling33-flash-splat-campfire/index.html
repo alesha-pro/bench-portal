@@ -1,0 +1,1085 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Midnight Campfire — Gaussian Splat Diorama</title>
+<style>
+html,body{margin:0;padding:0;overflow:hidden;background:#050811;width:100vw;height:100vh;}
+#stage{width:100vw;height:100vh;display:block;object-fit:cover;}
+</style>
+</head>
+<body>
+<canvas id="stage" width="1920" height="1080"></canvas>
+<script>
+(function(){
+'use strict';
+
+/* ============================================================
+   MIDNIGHT FOREST CLEARING — pure procedural 3D Gaussian Splats
+   WebGL2 / GLSL ES 3.00 — zero external resources
+   ============================================================ */
+
+var canvas = document.getElementById('stage');
+var W = 1920, H = 1080;
+var gl = canvas.getContext('webgl2', {
+  preserveDrawingBuffer: true,
+  antialias: false,
+  alpha: false,
+  depth: false,
+  stencil: false,
+  powerPreference: 'high-performance'
+});
+if (!gl) { return; }
+
+/* ---------------- shader compile helpers ---------------- */
+function compileShader(type, src) {
+  var sh = gl.createShader(type);
+  gl.shaderSource(sh, src);
+  gl.compileShader(sh);
+  if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+    var log = gl.getShaderInfoLog(sh) || 'shader compile failed';
+    throw new Error(log);
+  }
+  return sh;
+}
+function linkProgram(vs, fs) {
+  var p = gl.createProgram();
+  gl.attachShader(p, compileShader(gl.VERTEX_SHADER, vs));
+  gl.attachShader(p, compileShader(gl.FRAGMENT_SHADER, fs));
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+    var log = gl.getProgramInfoLog(p) || 'program link failed';
+    throw new Error(log);
+  }
+  return p;
+}
+
+/* ============================ SHADERS ============================ */
+
+var SPLAT_VS = `#version 300 es
+precision highp float;
+
+layout(location = 0) in vec2 aCorner;
+layout(location = 1) in vec3 iPos;
+layout(location = 2) in vec3 iC0;   // cov c00 c01 c02
+layout(location = 3) in vec3 iC1;   // cov c11 c12 c22
+layout(location = 4) in vec3 iNrm;
+layout(location = 5) in vec3 iCol;
+layout(location = 6) in vec3 iEmi;
+layout(location = 7) in vec2 iPar;  // alpha, additive
+
+uniform mat4 uView;
+uniform mat4 uProj;
+uniform vec3 uCamPos;
+uniform vec3 uFirePos;
+uniform vec3 uMoonDir;
+uniform float uFocal;
+uniform vec2 uResolution;
+uniform float uFlicker;
+uniform float uFirePower;
+
+out vec2 vUv;
+out vec3 vColor;
+out float vAlpha;
+out float vAdd;
+
+void main()
+{
+    vec3 d = iPos - uCamPos;
+    float dist = length(d);
+    vec4 vp = uView * vec4(iPos, 1.0);
+    vec4 cp = uProj * vp;
+    float w = cp.w;
+
+    vUv = aCorner;
+    vAlpha = 0.0;
+    vAdd = 0.0;
+    vColor = vec3(0.0);
+
+    if (w <= 0.08) {
+        gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
+        return;
+    }
+
+    /* ---- 3D covariance -> view space ---- */
+    mat3 V = mat3(uView);
+    mat3 C = mat3(iC0.x, iC0.y, iC0.z,
+                  iC0.y, iC1.x, iC1.y,
+                  iC0.z, iC1.y, iC1.z);
+    mat3 CV = V * C * transpose(V);
+
+    float z = max(-vp.z, 0.08);
+    float px = vp.x;
+    float py = vp.y;
+    float iz  = uFocal / z;
+    float iz2 = uFocal / (z * z);
+    vec3 j1 = vec3(iz, 0.0, -iz2 * px);
+    vec3 j2 = vec3(0.0, iz, -iz2 * py);
+    vec3 Cj1 = CV * j1;
+    vec3 Cj2 = CV * j2;
+
+    float a00 = dot(j1, Cj1) + 0.3;
+    float a11 = dot(j2, Cj2) + 0.3;
+    float a01 = dot(j1, Cj2);
+
+    float mid = 0.5 * (a00 + a11);
+    float det = a00 * a11 - a01 * a01;
+    float disc = sqrt(max(0.1, mid * mid - det));
+    float l1 = mid + disc;
+    float l2 = max(mid - disc, 0.05);
+
+    float capR = 0.70 * uResolution.y;
+    float cap2 = capR * capR / 9.0;
+    l1 = min(l1, cap2);
+    l2 = min(l2, cap2);
+
+    vec2 ev;
+    if (abs(a01) > 1e-5) {
+        ev = normalize(vec2(a01, l1 - a00));
+    } else if (a00 >= a11) {
+        ev = vec2(1.0, 0.0);
+    } else {
+        ev = vec2(0.0, 1.0);
+    }
+    vec2 ax1 = ev * sqrt(l1);
+    vec2 ax2 = vec2(-ev.y, ev.x) * sqrt(l2);
+    vec2 off = (ax1 * aCorner.x + ax2 * aCorner.y) * 1.15;
+    vec2 ndcOff = off * 2.0 / uResolution;
+    gl_Position = vec4(cp.xy + ndcOff * cp.w, cp.z, cp.w);
+
+    /* ---- dynamic per-splat lighting ---- */
+    vec3 N = normalize(iNrm + vec3(0.0001));
+    vec3 Ld = uFirePos - iPos;
+    float fd = length(Ld);
+    Ld = Ld / max(fd, 0.001);
+    float att = uFirePower * uFlicker / (1.0 + 0.55 * fd * fd);
+    float ndl = clamp(dot(N, Ld) * 0.70 + 0.30, 0.0, 1.0);
+    vec3 fireCol = mix(vec3(1.0, 0.40, 0.09), vec3(1.0, 0.80, 0.42),
+                       clamp(1.0 - fd * 0.22, 0.0, 1.0));
+
+    vec3 Vd = -d / max(dist, 0.001);
+    float mndl = clamp(dot(N, uMoonDir) * 0.85 + 0.15, 0.0, 1.0);
+    vec3 moonCol = vec3(0.30, 0.46, 0.95) * 0.40;
+
+    float up = N.y * 0.5 + 0.5;
+    vec3 amb = mix(vec3(0.042, 0.054, 0.096), vec3(0.098, 0.128, 0.196), up);
+    float ao = clamp(0.45 + 0.55 * smoothstep(0.0, 1.4, iPos.y), 0.0, 1.0);
+
+    vec3 lit = iCol * (amb * ao + fireCol * att * ndl + moonCol * mndl);
+    vec3 Hv = normalize(uMoonDir + Vd);
+    lit += iCol * moonCol * pow(clamp(dot(N, Hv), 0.0, 1.0), 12.0) * 0.35;
+
+    vec3 col = lit + iEmi * mix(1.0, uFlicker, 0.7);
+
+    float fog = clamp(dist / 60.0, 0.0, 1.0);
+    col *= mix(vec3(1.0), vec3(0.28, 0.40, 0.62), fog * 0.9);
+
+    vColor = col;
+    vAlpha = iPar.x;
+    vAdd = iPar.y;
+}
+`;
+
+var SPLAT_FS = `#version 300 es
+precision highp float;
+in vec2 vUv;
+in vec3 vColor;
+in float vAlpha;
+in float vAdd;
+out vec4 fragColor;
+void main()
+{
+    float r2 = dot(vUv, vUv);
+    if (r2 > 1.0) discard;
+    float g = exp(-r2 * 4.5);
+    float a = vAlpha * g;
+    vec3 c = vColor * a;
+    if (vAdd > 0.5) {
+        fragColor = vec4(c, 0.0);
+    } else {
+        fragColor = vec4(c, a);
+    }
+}
+`;
+
+var POST_VS = `#version 300 es
+precision highp float;
+layout(location = 0) in vec2 aPos;
+out vec2 vUv;
+void main()
+{
+    vUv = aPos * 0.5 + 0.5;
+    gl_Position = vec4(aPos, 0.0, 1.0);
+}
+`;
+
+var POST_FS = `#version 300 es
+precision highp float;
+in vec2 vUv;
+out vec4 fragColor;
+
+uniform sampler2D uScene;
+uniform vec2 uResolution;
+uniform float uTime;
+uniform vec3 uCamRight;
+uniform vec3 uCamUp;
+uniform vec3 uCamFwd;
+uniform vec3 uMoonDir;
+uniform float uTanHalf;
+uniform float uAspect;
+uniform vec2 uFireUv;
+uniform float uFireGlow;
+uniform float uExposure;
+
+float hash13(vec3 p)
+{
+    p = fract(p * 0.1031);
+    p += dot(p, p.zyx + 31.32);
+    return fract((p.x + p.y) * p.z);
+}
+vec3 aces(vec3 x)
+{
+    return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
+}
+
+void main()
+{
+    vec4 s = texture(uScene, vUv);
+    vec2 ndc = vUv * 2.0 - 1.0;
+
+    vec3 dir = normalize(uCamFwd
+        + uCamRight * (ndc.x * uAspect * uTanHalf)
+        + uCamUp    * (ndc.y * uTanHalf));
+
+    float hgt = clamp(dir.y * 0.5 + 0.5, 0.0, 1.0);
+    vec3 sky = mix(vec3(0.030, 0.033, 0.050), vec3(0.013, 0.022, 0.052), smoothstep(0.46, 0.62, hgt));
+    sky = mix(sky, vec3(0.005, 0.009, 0.028), smoothstep(0.60, 0.95, hgt));
+
+    float md = max(dot(dir, uMoonDir), 0.0);
+    sky += vec3(0.50, 0.62, 0.90) * pow(md, 1200.0) * 4.0;
+    sky += vec3(0.20, 0.28, 0.50) * pow(md, 80.0) * 0.30;
+    sky += vec3(0.08, 0.11, 0.20) * pow(md, 7.0) * 0.10;
+
+    vec3 sp = dir * 160.0;
+    vec3 id = floor(sp);
+    vec3 f = fract(sp) - 0.5;
+    float hh = hash13(id);
+    float star = smoothstep(0.30, 0.0, length(f)) * step(0.992, hh);
+    star *= smoothstep(0.02, 0.30, dir.y) * (1.0 - pow(md, 6.0));
+    sky += vec3(0.75, 0.82, 1.0) * star * (0.30 + 0.20 * sin(uTime * 1.7 + hh * 40.0));
+
+    float hb = pow(max(0.0, 1.0 - abs(dir.y) * 2.6), 3.0);
+    sky += vec3(0.22, 0.085, 0.022) * hb * 0.35 * uFireGlow;
+
+    vec3 col = s.rgb + sky * (1.0 - s.a);
+
+    vec2 dd = (vUv - uFireUv) * vec2(uAspect, 1.0);
+    float d2 = dot(dd, dd);
+    col += vec3(1.00, 0.42, 0.10) * exp(-d2 * 22.0) * 0.30 * uFireGlow;
+    col += vec3(0.85, 0.30, 0.07) * exp(-d2 * 4.5) * 0.075 * uFireGlow;
+
+    float vig = 1.0 - 0.38 * pow(clamp(length(ndc * vec2(0.82, 1.0)), 0.0, 1.6), 2.4);
+    col *= vig;
+
+    col = aces(col * uExposure);
+    col = pow(col, vec3(1.0 / 2.2));
+
+    float gr = hash13(vec3(vUv * uResolution, fract(uTime) * 91.7)) - 0.5;
+    col += gr * 0.010;
+
+    fragColor = vec4(col, 1.0);
+}
+`;
+
+var splatProg = linkProgram(SPLAT_VS, SPLAT_FS);
+var postProg  = linkProgram(POST_VS, POST_FS);
+
+var U = {};
+['uView','uProj','uCamPos','uFirePos','uMoonDir','uFocal','uResolution','uFlicker','uFirePower']
+  .forEach(function(n){ U[n] = gl.getUniformLocation(splatProg, n); });
+var P = {};
+['uScene','uResolution','uTime','uCamRight','uCamUp','uCamFwd','uMoonDir','uTanHalf','uAspect',
+ 'uFireUv','uFireGlow','uExposure']
+  .forEach(function(n){ P[n] = gl.getUniformLocation(postProg, n); });
+
+/* ============================ SPLAT STORAGE ============================ */
+var STRIDE = 20;
+var MAXS = 7200;
+var srcData = new Float32Array(MAXS * STRIDE);
+var dstData = new Float32Array(MAXS * STRIDE);
+var maxS = new Float32Array(MAXS);
+var nSplat = 0;
+
+function put(i, px,py,pz, dx,dy,dz, nx,ny,nz, sx,sy,sz, cr,cg,cb, er,eg,eb, al, ad) {
+  var ux=dx, uy=dy, uz=dz;
+  var l = Math.sqrt(ux*ux+uy*uy+uz*uz);
+  if (l < 1e-6) { ux=1; uy=0; uz=0; l=1; }
+  ux/=l; uy/=l; uz/=l;
+  var vx=nx, vy=ny, vz=nz;
+  var dp = ux*vx+uy*vy+uz*vz;
+  vx-=ux*dp; vy-=uy*dp; vz-=uz*dp;
+  l = Math.sqrt(vx*vx+vy*vy+vz*vz);
+  if (l < 1e-6) { vx=0; vy=1; vz=0; l=1; }
+  vx/=l; vy/=l; vz/=l;
+  var wx=uy*vz-uz*vy, wy=uz*vx-ux*vz, wz=ux*vy-uy*vx;
+  var A=sx*sx, B=sy*sy, Cc=sz*sz;
+  var o = i*STRIDE, D = srcData;
+  D[o]   = px; D[o+1] = py; D[o+2] = pz;
+  D[o+3] = ux*ux*A + vx*vx*B + wx*wx*Cc;
+  D[o+4] = ux*uy*A + vx*vy*B + wx*wy*Cc;
+  D[o+5] = ux*uz*A + vx*vz*B + wx*wz*Cc;
+  D[o+6] = uy*uy*A + vy*vy*B + wy*wy*Cc;
+  D[o+7] = uy*uz*A + vy*vz*B + wy*wz*Cc;
+  D[o+8] = uz*uz*A + vz*vz*B + wz*wz*Cc;
+  D[o+9] = vx; D[o+10] = vy; D[o+11] = vz;
+  D[o+12]= cr; D[o+13]= cg; D[o+14]= cb;
+  D[o+15]= er; D[o+16]= eg; D[o+17]= eb;
+  D[o+18]= al; D[o+19]= ad;
+  var m = sx>sy ? (sx>sz?sx:sz) : (sy>sz?sy:sz);
+  maxS[i] = m;
+}
+function add(px,py,pz, dx,dy,dz, nx,ny,nz, sx,sy,sz, cr,cg,cb, er,eg,eb, al, ad) {
+  if (nSplat >= MAXS) return -1;
+  var i = nSplat++;
+  put(i, px,py,pz, dx,dy,dz, nx,ny,nz, sx,sy,sz, cr,cg,cb, er,eg,eb, al, ad);
+  return i;
+}
+
+/* ---------------- deterministic RNG ---------------- */
+var _seed = 20240617;
+function rnd() {
+  _seed = (_seed + 0x6D2B79F5) | 0;
+  var t = Math.imul(_seed ^ (_seed >>> 15), 1 | _seed);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+function rr(a,b){ return a + (b-a)*rnd(); }
+var TAU = Math.PI * 2;
+
+/* ---------------- dynamic splat registry ---------------- */
+var gIdx = [[],[],[],[],[],[],[],[]];
+var gPar = [[],[],[],[],[],[],[],[]];
+function dyn(kind, i, p) {
+  if (i < 0) return;
+  gIdx[kind].push(i);
+  for (var k=0;k<8;k++) gPar[kind].push(k < p.length ? p[k] : 0);
+}
+var K_FLAME=0, K_CORE=1, K_SPARK=2, K_SMOKE=3, K_FLY=4, K_MOTE=5, K_EMBER=6, K_GLOW=7;
+
+/* ============================ SCENE BUILD ============================ */
+var PAL = {
+  earth:[0.120,0.092,0.060], earthD:[0.072,0.060,0.044], moss:[0.058,0.108,0.046],
+  grass1:[0.058,0.118,0.040], grass2:[0.090,0.155,0.052], grassDry:[0.155,0.128,0.056],
+  bark:[0.140,0.092,0.058], barkD:[0.082,0.054,0.036],
+  pine:[0.030,0.070,0.042], pine2:[0.040,0.086,0.056], pineB:[0.030,0.062,0.064],
+  stone:[0.185,0.185,0.200], stoneM:[0.088,0.132,0.062],
+  canvas:[0.520,0.400,0.250], canvasD:[0.300,0.222,0.132],
+  char:[0.058,0.044,0.034]
+};
+
+/* ---------- ground ---------- */
+(function(){
+  for (var i=0;i<330;i++){
+    var a = rnd()*TAU, r = Math.pow(rnd(),0.55)*40;
+    var x = Math.cos(a)*r, z = Math.sin(a)*r;
+    var s = 1.5 + r*0.13 + rnd()*1.1;
+    var m = rnd(), cr,cg,cb;
+    if (m < 0.45){ cr=PAL.earth[0]; cg=PAL.earth[1]; cb=PAL.earth[2]; }
+    else if (m < 0.80){ cr=PAL.moss[0]; cg=PAL.moss[1]; cb=PAL.moss[2]; }
+    else { cr=PAL.earthD[0]; cg=PAL.earthD[1]; cb=PAL.earthD[2]; }
+    var v = rr(0.75,1.35);
+    var warm = Math.max(0, 1 - r/6);
+    cr = cr*v + warm*0.055; cg = cg*v + warm*0.022; cb = cb*v;
+    add(x, -0.06+rnd()*0.12, z, 1,0,0, 0,1,0, s, 0.10, s*rr(0.7,1.2),
+        cr,cg,cb, 0,0,0, 0.93, 0);
+  }
+})();
+
+/* ---------- grass tufts + moss clumps + pebbles ---------- */
+(function(){
+  for (var i=0;i<1500;i++){
+    var a = rnd()*TAU, r = 1.1 + Math.pow(rnd(),0.62)*18;
+    var x = Math.cos(a)*r, z = Math.sin(a)*r;
+    var bh = rr(0.16,0.52) * (r < 2.2 ? 0.45 : 1.0);
+    var ta = rnd()*TAU, tl = rr(0.08,0.55);
+    var dx = Math.sin(tl)*Math.cos(ta), dy = Math.cos(tl), dz = Math.sin(tl)*Math.sin(ta);
+    var m = rnd(), cr,cg,cb;
+    if (m < 0.55){ cr=PAL.grass1[0]; cg=PAL.grass1[1]; cb=PAL.grass1[2]; }
+    else if (m < 0.88){ cr=PAL.grass2[0]; cg=PAL.grass2[1]; cb=PAL.grass2[2]; }
+    else { cr=PAL.grassDry[0]; cg=PAL.grassDry[1]; cb=PAL.grassDry[2]; }
+    var v = rr(0.7,1.45);
+    add(x, bh*0.45, z, dx,dy,dz, Math.cos(ta),0.15,Math.sin(ta),
+        bh, 0.012, bh*rr(0.22,0.45), cr*v,cg*v,cb*v, 0,0,0, 0.88, 0);
+  }
+  for (var j=0;j<170;j++){
+    var aa = rnd()*TAU, rd = 1.0 + Math.pow(rnd(),0.7)*20;
+    var px = Math.cos(aa)*rd, pz = Math.sin(aa)*rd;
+    var s = rr(0.10,0.34);
+    var mm = rnd();
+    var c1 = mm<0.6 ? PAL.moss : (mm<0.85 ? PAL.stone : PAL.earthD);
+    var vv = rr(0.7,1.4);
+    add(px, s*0.35, pz, 1,0,0, 0,1,0, s, s*0.7, s*rr(0.7,1.1),
+        c1[0]*vv,c1[1]*vv,c1[2]*vv, 0,0,0, 0.9, 0);
+  }
+})();
+
+/* ---------- pine trees ---------- */
+function pine(x, z, h, rad, tiers, perTier, trunkSteps, bright) {
+  var tr = h*0.030;
+  for (var k=0;k<trunkSteps;k++){
+    var fy = (k+0.5)/trunkSteps;
+    var y = fy*h*0.94;
+    var s = tr*(1.6 - fy*0.85);
+    var v = rr(0.8,1.25);
+    add(x+rr(-0.06,0.06), y, z+rr(-0.06,0.06), 0,1,0, 1,0,0, s, s*1.5, s,
+        PAL.bark[0]*v, PAL.bark[1]*v, PAL.bark[2]*v, 0,0,0, 0.95, 0);
+  }
+  for (var t=0;t<tiers;t++){
+    var ft = (t+0.5)/tiers;
+    var ty = h*(0.28 + 0.70*ft);
+    var tierR = rad*(1.06 - ft*0.94);
+    for (var j=0;j<perTier;j++){
+      var a = (j/perTier)*TAU + t*0.9 + rr(-0.25,0.25);
+      var ca = Math.cos(a), sa = Math.sin(a);
+      var droop = -0.32 - 0.28*ft;
+      var len = tierR*rr(0.75,1.18);
+      var th  = rr(0.14,0.27)*(0.55+0.65*(1-ft));
+      var wid = tierR*rr(0.34,0.60);
+      var px = x + ca*tierR*0.55, pz = z + sa*tierR*0.55;
+      var py = ty + rr(-0.13,0.13);
+      var m = rnd(), c1;
+      if (m < 0.50) c1 = PAL.pine; else if (m < 0.85) c1 = PAL.pine2; else c1 = PAL.pineB;
+      var v2 = rr(0.7,1.5)*bright;
+      add(px,py,pz, ca,droop,sa, ca*0.35,0.9,sa*0.35, len,th,wid,
+          c1[0]*v2, c1[1]*v2, c1[2]*v2, 0,0,0, 0.62, 0);
+    }
+  }
+  for (var q=0;q<3;q++){
+    var aa2 = rnd()*TAU;
+    var v3 = rr(0.8,1.4)*bright;
+    add(x+Math.cos(aa2)*rad*0.12, h*rr(0.93,1.0), z+Math.sin(aa2)*rad*0.12,
+        Math.cos(aa2),-0.5,Math.sin(aa2), 0,1,0, rad*0.34, rad*0.16, rad*0.26,
+        PAL.pine2[0]*v3, PAL.pine2[1]*v3, PAL.pine2[2]*v3, 0,0,0, 0.66, 0);
+  }
+}
+(function(){
+  for (var i=0;i<18;i++){
+    var a = (i/18)*TAU + rr(-0.12,0.12);
+    var r = rr(11.0,17.5);
+    pine(Math.cos(a)*r, Math.sin(a)*r, rr(8.0,13.0), rr(2.2,3.2), 7, 11, 15, 1.0);
+  }
+  for (var j=0;j<30;j++){
+    var a2 = (j/30)*TAU + rr(-0.09,0.09);
+    var r2 = rr(18.0,34.0);
+    pine(Math.cos(a2)*r2, Math.sin(a2)*r2, rr(9.0,15.0), rr(2.6,4.2), 4, 6, 5, 0.72);
+  }
+})();
+
+/* ---------- boulders ---------- */
+(function(){
+  var spots = [[3.9,-3.4,0.85],[-4.6,2.6,0.7],[5.4,3.1,0.6],[-2.4,-5.2,0.95],[6.2,-1.6,0.55]];
+  for (var s=0;s<spots.length;s++){
+    var bx=spots[s][0], bz=spots[s][1], br=spots[s][2];
+    for (var k=0;k<11;k++){
+      var th = rnd()*TAU, ph = Math.acos(rr(-1,1));
+      var rad = br*rr(0.45,1.0);
+      var px = bx + Math.sin(ph)*Math.cos(th)*rad*0.9;
+      var py = br*0.45 + Math.cos(ph)*rad*0.62;
+      var pz = bz + Math.sin(ph)*Math.sin(th)*rad*0.9;
+      var sz = br*rr(0.35,0.6);
+      var mossy = py > br*0.6 && rnd() < 0.55;
+      var c1 = mossy ? PAL.stoneM : PAL.stone;
+      var v = rr(0.7,1.3);
+      add(px,py,pz, 1,0,0, 0,1,0, sz, sz*0.85, sz*rr(0.8,1.2),
+          c1[0]*v,c1[1]*v,c1[2]*v, 0,0,0, 0.95, 0);
+    }
+  }
+})();
+
+/* ---------- A-frame tent ---------- */
+(function(){
+  var C = [-3.9, 0, -2.4];
+  var tl = Math.sqrt(C[0]*C[0]+C[2]*C[2]);
+  var rx = -C[0]/tl, rz = -C[2]/tl;          // ridge axis points toward fire
+  var pxx = -rz, pzz = rx;                    // horizontal slope direction
+  var halfW = 1.45, ridgeH = 2.05, len = 3.3;
+  var slopeLen = Math.sqrt(halfW*halfW + ridgeH*ridgeH);
+  var NU = 9, NV = 7;
+  for (var s = -1; s <= 1; s += 2) {
+    var Dx = pxx*s*halfW/slopeLen, Dy = -ridgeH/slopeLen, Dz = pzz*s*halfW/slopeLen;
+    var Nx = Dy*rz - Dz*0, Ny = Dz*rx - Dx*rz, Nz = Dx*0 - Dy*rx;
+    var nl = Math.sqrt(Nx*Nx+Ny*Ny+Nz*Nz); Nx/=nl; Ny/=nl; Nz/=nl;
+    if (Ny < 0) { Nx=-Nx; Ny=-Ny; Nz=-Nz; }
+    for (var iu=0;iu<NU;iu++){
+      for (var iv=0;iv<NV;iv++){
+        var u = ((iu+0.5)/NU - 0.5)*len;
+        var v = (iv+0.5)/NV;
+        var billow = Math.sin(v*Math.PI)*0.06 + rr(-0.02,0.02);
+        var px = C[0] + rx*u + Dx*v*slopeLen + Nx*(0.03+billow);
+        var py = C[1] + Dy*v*slopeLen + Ny*(0.03+billow);
+        var pz = C[2] + rz*u + Dz*v*slopeLen + Nz*(0.03+billow);
+        var shade = 0.85 + 0.3*rnd();
+        var c1 = (iv < 2 ? PAL.canvasD : PAL.canvas);
+        add(px,py,pz, rx,0,rz, Nx,Ny,Nz,
+            len/NU*1.7, 0.05, slopeLen/NV*1.7,
+            c1[0]*shade, c1[1]*shade, c1[2]*shade, 0,0,0, 0.96, 0);
+      }
+    }
+  }
+  // ridge pole highlight
+  for (var k=0;k<8;k++){
+    var uu = (k/7-0.5)*len;
+    add(C[0]+rx*uu, ridgeH+0.02, C[2]+rz*uu, rx,0,rz, 0,1,0,
+        0.28,0.06,0.09, 0.30,0.22,0.13, 0,0,0, 0.95, 0);
+  }
+  // dark interior back panel + floor
+  var endX = C[0]-rx*len*0.5, endZ = C[2]-rz*len*0.5;
+  for (var iv2=0;iv2<5;iv2++){
+    var vf = (iv2+0.5)/5;
+    var hw = halfW*(1-vf);
+    for (var iu2=0;iu2<5;iu2++){
+      var uf = (iu2/4-0.5)*2;
+      add(endX + pxx*uf*hw, vf*ridgeH, endZ + pzz*uf*hw,
+          pxx,0,pzz, rx,0,rz, 0.42,0.05,0.34,
+          0.035,0.028,0.022, 0,0,0, 0.97, 0);
+    }
+  }
+  for (var f=0;f<7;f++){
+    var fu = rr(-0.5,0.5)*len, fv = rr(-0.8,0.8)*halfW;
+    add(C[0]+rx*fu+pxx*fv, 0.06, C[2]+rz*fu+pzz*fv, rx,0,rz, 0,1,0,
+        0.55,0.06,0.5, 0.05,0.04,0.03, 0,0,0, 0.95, 0);
+  }
+  // lantern inside
+  var lx = C[0]+rx*len*0.22, lz = C[2]+rz*len*0.22;
+  add(lx, 0.62, lz, 1,0,0, 0,1,0, 0.10,0.10,0.10, 1.0,0.72,0.32, 2.6,1.5,0.5, 1.0, 1);
+  add(lx, 0.62, lz, 1,0,0, 0,1,0, 0.42,0.42,0.42, 1.0,0.62,0.25, 0.55,0.26,0.07, 0.30, 1);
+})();
+
+/* ---------- log bench ---------- */
+(function(){
+  var bx = 3.1, bz = 1.9;
+  var ang = Math.atan2(-bz, -bx) + Math.PI*0.5;
+  var ax = Math.cos(ang), az = Math.sin(ang);
+  var L = 2.3, R = 0.20;
+  for (var i=0;i<11;i++){
+    var t = (i/10-0.5)*L;
+    var v = rr(0.75,1.25);
+    add(bx+ax*t, 0.46+rr(-0.03,0.03), bz+az*t, ax,0,az, 0,1,0,
+        0.26, R, R*rr(0.85,1.1),
+        PAL.bark[0]*v, PAL.bark[1]*v, PAL.bark[2]*v, 0,0,0, 0.96, 0);
+  }
+  for (var s=-1;s<=1;s+=2){
+    for (var k=0;k<4;k++){
+      var y = 0.06 + k*0.11;
+      add(bx+ax*s*L*0.42, y, bz+az*s*L*0.42, 0,1,0, ax,0,az,
+          0.14,0.13,0.13, PAL.barkD[0],PAL.barkD[1],PAL.barkD[2], 0,0,0, 0.96, 0);
+    }
+  }
+})();
+
+/* ---------- firewood stack ---------- */
+(function(){
+  var bx = -2.0, bz = -4.3;
+  var ax = 0.86, az = 0.51;
+  for (var row=0;row<3;row++){
+    var cnt = 4-row;
+    for (var i=0;i<cnt;i++){
+      var off = (i-(cnt-1)*0.5)*0.34;
+      for (var k=0;k<3;k++){
+        var t = (k/2-0.5)*1.15;
+        var v = rr(0.7,1.3);
+        add(bx+ax*t - az*off, 0.11+row*0.22, bz+az*t + ax*off,
+            ax,0,az, -az,0.3,ax,
+            0.20, 0.115, 0.115,
+            PAL.bark[0]*v, PAL.bark[1]*v, PAL.bark[2]*v, 0,0,0, 0.96, 0);
+      }
+    }
+  }
+})();
+
+/* ---------- fallen mossy log ---------- */
+(function(){
+  var bx = 5.0, bz = -3.6, ax = 0.42, az = 0.91, L = 3.6;
+  for (var i=0;i<13;i++){
+    var t = (i/12-0.5)*L;
+    var v = rr(0.7,1.3);
+    var top = (i%3===0);
+    add(bx+ax*t, 0.26+rr(-0.04,0.04), bz+az*t, ax,0,az, 0,1,0,
+        0.30, 0.27, 0.27,
+        top?PAL.moss[0]:PAL.barkD[0]*v, top?PAL.moss[1]:PAL.barkD[1]*v, top?PAL.moss[2]:PAL.barkD[2]*v,
+        0,0,0, 0.96, 0);
+  }
+})();
+
+/* ---------- fire pit: stone ring, charred logs, embers ---------- */
+(function(){
+  for (var i=0;i<14;i++){
+    var a = (i/14)*TAU + rr(-0.06,0.06);
+    var r = 0.98 + rr(-0.06,0.06);
+    var x = Math.cos(a)*r, z = Math.sin(a)*r;
+    for (var k=0;k<4;k++){
+      var ox = rr(-0.10,0.10), oy = rr(0.02,0.20), oz = rr(-0.10,0.10);
+      var s = rr(0.14,0.24);
+      var mossy = oy > 0.14 && rnd() < 0.5;
+      var c1 = mossy ? PAL.stoneM : PAL.stone;
+      var v = rr(0.7,1.35);
+      add(x+ox, oy, z+oz, 1,0,0, 0,1,0, s, s*0.8, s*rr(0.8,1.2),
+          c1[0]*v,c1[1]*v,c1[2]*v, 0,0,0, 0.96, 0);
+    }
+  }
+  // crossed split logs
+  for (var l=0;l<5;l++){
+    var la = (l/5)*Math.PI + rr(-0.15,0.15);
+    var lx = Math.cos(la), lz = Math.sin(la);
+    var ly = 0.14 + (l%2)*0.16;
+    for (var s2=0;s2<7;s2++){
+      var tt = (s2/6-0.5)*1.15;
+      var inner = 1.0 - Math.abs(tt)/0.6;
+      var glow = Math.max(0, inner)*Math.max(0, inner);
+      var v = rr(0.7,1.2);
+      add(lx*tt, ly+rr(-0.02,0.02), lz*tt, lx,0,lz, 0,1,0,
+          0.16, 0.105, 0.115,
+          PAL.char[0]*v, PAL.char[1]*v, PAL.char[2]*v,
+          glow*0.85, glow*0.20, glow*0.03, 0.97, 0);
+    }
+  }
+  // ash bed
+  for (var b=0;b<10;b++){
+    var aa = rnd()*TAU, rd = rnd()*0.7;
+    add(Math.cos(aa)*rd, 0.05, Math.sin(aa)*rd, 1,0,0, 0,1,0,
+        rr(0.2,0.4), 0.06, rr(0.2,0.4), 0.10,0.085,0.075, 0.10,0.03,0.005, 0.9, 0);
+  }
+})();
+
+/* ============================ DYNAMIC SPLATS ============================ */
+/* flames */
+for (var f1=0; f1<300; f1++){
+  var i1 = add(0,0,0, 0,1,0, 1,0,0, 0.2,0.2,0.2, 1,0.5,0.1, 2,1,0.2, 0.15, 1);
+  dyn(K_FLAME, i1, [rnd(), rr(0.75,1.35), rnd()*TAU, rr(0.02,0.34), rr(0.7,1.35), rr(0.7,1.25), 0,0]);
+}
+/* white-hot core */
+for (var f2=0; f2<46; f2++){
+  var i2 = add(0,0,0, 0,1,0, 1,0,0, 0.15,0.15,0.15, 1,0.95,0.8, 4,3.4,2, 0.2, 1);
+  dyn(K_CORE, i2, [rnd(), rr(0.9,1.5), rnd()*TAU, rr(0.0,0.20), rr(0.6,1.2), rr(0.7,1.2), 0,0]);
+}
+/* sparks */
+for (var s1=0; s1<175; s1++){
+  var i3 = add(0,0,0, 0,1,0, 1,0,0, 0.05,0.05,0.05, 1,0.7,0.25, 3,2,0.5, 0.8, 1);
+  dyn(K_SPARK, i3, [rnd(), rr(0.7,1.4), rnd()*TAU, rr(0.05,0.45), rr(0.028,0.062), rnd(), 0,0]);
+}
+/* smoke */
+for (var sm=0; sm<62; sm++){
+  var i4 = add(0,0,0, 0,1,0, 1,0,0, 0.6,0.6,0.6, 0.09,0.09,0.11, 0,0,0, 0.12, 0);
+  dyn(K_SMOKE, i4, [rnd(), rr(0.75,1.3), rnd()*TAU, rr(0.0,0.5), rr(0.75,1.35), 0,0,0]);
+}
+/* fireflies */
+for (var ff=0; ff<54; ff++){
+  var aa = rnd()*TAU, rd = rr(2.6,10.5);
+  var i5 = add(0,0,0, 0,1,0, 1,0,0, 0.06,0.06,0.06, 1,0.85,0.35, 3,2.4,0.8, 0.9, 1);
+  dyn(K_FLY, i5, [rnd(), rr(0.6,1.5), Math.cos(aa)*rd, rr(0.5,3.2), Math.sin(aa)*rd,
+                  rr(0.5,1.6), rr(0.3,0.9), rr(0.5,1.6)]);
+}
+/* foreground bokeh dust motes */
+for (var mt=0; mt<42; mt++){
+  var a6 = rnd()*TAU, r6 = rr(3.0,8.5);
+  var i6 = add(0,0,0, 0,1,0, 1,0,0, 0.2,0.2,0.2, 1,0.7,0.4, 0.6,0.4,0.2, 0.06, 1);
+  dyn(K_MOTE, i6, [rnd(), rr(0.3,0.9), Math.cos(a6)*r6, rr(0.3,4.2), Math.sin(a6)*r6,
+                   rr(0.10,0.30), rnd(), 0]);
+}
+/* glowing embers at the base */
+for (var eb=0; eb<26; eb++){
+  var a7 = rnd()*TAU, r7 = rr(0.0,0.55);
+  var i7 = add(0,0,0, 0,1,0, 1,0,0, 0.07,0.07,0.07, 1,0.3,0.05, 2.4,0.6,0.08, 0.7, 1);
+  dyn(K_EMBER, i7, [rnd(), rr(0.8,1.6), Math.cos(a7)*r7, Math.sin(a7)*r7, rr(0.03,0.075), 0,0,0]);
+}
+/* big warm bloom halo puffs */
+for (var gl2=0; gl2<6; gl2++){
+  var i8 = add(0,0,0, 0,1,0, 1,0,0, 1.0,1.0,1.0, 1,0.45,0.12, 0.55,0.20,0.04, 0.10, 1);
+  dyn(K_GLOW, i8, [gl2/6, rr(0.9,1.4), rr(0.55,1.5), rr(0.35,0.9), 0,0,0,0]);
+}
+
+var TOTAL = nSplat;
+
+/* ============================ CAMERA / MATRICES ============================ */
+var FOVY = 42.0 * Math.PI/180.0;
+var TANH = Math.tan(FOVY*0.5);
+var FOCAL = 0.5*H/TANH;
+var ASPECT = W/H;
+var PROJ00 = (1.0/TANH)/ASPECT;
+var PROJ11 = 1.0/TANH;
+var NEAR = 0.15, FAR = 120.0;
+
+var camPos = [0,0,0], camR = [1,0,0], camU = [0,1,0], camF = [0,0,-1];
+var viewMat = new Float32Array(16);
+var projMat = new Float32Array(16);
+var moonDir = (function(){
+  var a = 2.35, e = 0.62;
+  var x = Math.cos(e)*Math.cos(a), y = Math.sin(e), z = Math.cos(e)*Math.sin(a);
+  var l = Math.sqrt(x*x+y*y+z*z);
+  return [x/l, y/l, z/l];
+})();
+
+(function(){
+  var f = 1.0/TANH;
+  projMat[0] = f/ASPECT; projMat[5] = f;
+  projMat[10] = (FAR+NEAR)/(NEAR-FAR); projMat[11] = -1.0;
+  projMat[14] = 2*FAR*NEAR/(NEAR-FAR); projMat[15] = 0.0;
+})();
+
+function computeCamera(t) {
+  var ang = t*(TAU/24.0) + 0.65;
+  var R = 7.6 + 0.45*Math.sin(t*0.261);
+  var cy = 3.05 + 0.32*Math.sin(t*0.19+1.0);
+  var cx = Math.cos(ang)*R, cz = Math.sin(ang)*R;
+  var tx = 0.0, ty = 1.18 + 0.10*Math.sin(t*0.31), tz = 0.0;
+  var fx = tx-cx, fy = ty-cy, fz = tz-cz;
+  var l = Math.sqrt(fx*fx+fy*fy+fz*fz); fx/=l; fy/=l; fz/=l;
+  var rx = fy*0 - fz*1, ry = fz*0 - fx*0, rz = fx*1 - fy*0;
+  l = Math.sqrt(rx*rx+ry*ry+rz*rz); rx/=l; ry/=l; rz/=l;
+  var ux = ry*fz - rz*fy, uy = rz*fx - rx*fz, uz = rx*fy - ry*fx;
+  camPos[0]=cx; camPos[1]=cy; camPos[2]=cz;
+  camR[0]=rx; camR[1]=ry; camR[2]=rz;
+  camU[0]=ux; camU[1]=uy; camU[2]=uz;
+  camF[0]=fx; camF[1]=fy; camF[2]=fz;
+
+  viewMat[0]=rx;  viewMat[1]=ux;  viewMat[2]=-fx; viewMat[3]=0;
+  viewMat[4]=ry;  viewMat[5]=uy;  viewMat[6]=-fy; viewMat[7]=0;
+  viewMat[8]=rz;  viewMat[9]=uz;  viewMat[10]=-fz;viewMat[11]=0;
+  viewMat[12]=-(rx*cx+ry*cy+rz*cz);
+  viewMat[13]=-(ux*cx+uy*cy+uz*cz);
+  viewMat[14]=(fx*cx+fy*cy+fz*cz);
+  viewMat[15]=1;
+}
+
+/* ============================ SORT (bucket / counting) ============================ */
+var NB = 4096;
+var counts = new Uint32Array(NB);
+var cursor = new Uint32Array(NB);
+var bucketOf = new Uint16Array(MAXS);
+var visList = new Uint32Array(MAXS);
+var INV_RANGE = NB/75.0;
+
+function sortAndUpload() {
+  var cx=camPos[0], cy=camPos[1], cz=camPos[2];
+  var rx=camR[0], ry=camR[1], rz=camR[2];
+  var ux=camU[0], uy=camU[1], uz=camU[2];
+  var fx=camF[0], fy=camF[1], fz=camF[2];
+  counts.fill(0);
+  var nv = 0;
+  var D = srcData;
+  for (var i=0;i<TOTAL;i++){
+    var o = i*STRIDE;
+    var dx = D[o]-cx, dy = D[o+1]-cy, dz = D[o+2]-cz;
+    var vz = dx*fx+dy*fy+dz*fz;
+    if (vz < 0.45) continue;
+    var inv = 1.0/vz;
+    var vx = dx*rx+dy*ry+dz*rz;
+    var vy = dx*ux+dy*uy+dz*uz;
+    var m = 3.0*maxS[i]*inv*PROJ00 + 0.75;
+    var nx = vx*PROJ00*inv, ny = vy*PROJ11*inv;
+    if (nx > 1+m || nx < -1-m || ny > 1+m || ny < -1-m) continue;
+    var dist = Math.sqrt(dx*dx+dy*dy+dz*dz);
+    if (dist > 75.0) continue;
+    var b = (dist*INV_RANGE)|0;
+    if (b >= NB) b = NB-1;
+    bucketOf[i] = b;
+    counts[b]++;
+    visList[nv++] = i;
+  }
+  var acc = 0;
+  for (var k=NB-1;k>=0;k--){ var c = counts[k]; cursor[k]=acc; acc+=c; }
+  for (var n=0;n<nv;n++){
+    var id = visList[n];
+    var bb = bucketOf[id];
+    var d = cursor[bb]*STRIDE;
+    cursor[bb] = cursor[bb]+1;
+    var s = id*STRIDE;
+    for (var j=0;j<STRIDE;j++) dstData[d+j] = D[s+j];
+  }
+  gl.bindBuffer(gl.ARRAY_BUFFER, instBuf);
+  gl.bufferSubData(gl.ARRAY_BUFFER, 0, dstData, 0, nv*STRIDE);
+  return nv;
+}
+
+/* ============================ DYNAMIC UPDATE ============================ */
+function updateDynamic(t) {
+  var n, i, o, P, p;
+
+  /* flames */
+  P = gPar[K_FLAME];
+  for (n=0;n<gIdx[K_FLAME].length;n++){
+    i = gIdx[K_FLAME][n]; o = n*8;
+    var ph = P[o], sp = P[o+1], a0 = P[o+2], r0 = P[o+3], sm = P[o+4], hm = P[o+5];
+    var u = (t*0.42*sp + ph) % 1.0;
+    var sw = t*0.9 + ph*6.283;
+    var a = a0 + sw*0.5 + u*1.2;
+    var rad = r0*(1.0-u*0.4) + 0.10*u*u;
+    var wob = Math.sin(t*3.1 + ph*12.0 + u*5.0)*0.075*u;
+    var x = Math.cos(a)*rad + wob;
+    var z = Math.sin(a)*rad + Math.cos(t*2.7 + ph*9.0 + u*4.0)*0.075*u;
+    var y = 0.16 + u*1.85*hm;
+    var w = 0.36*(1.0-u*0.72)*sm;
+    var hh = 0.46*(1.0-u*0.50)*sm;
+    var cr,cg,cb,ei;
+    if (u < 0.15){ var k=u/0.15; cr=1.0; cg=0.96-0.20*k; cb=0.82-0.45*k; ei=3.6-0.7*k; }
+    else if (u < 0.5){ var k2=(u-0.15)/0.35; cr=1.0; cg=0.76-0.34*k2; cb=0.37-0.31*k2; ei=2.9-1.3*k2; }
+    else { var k3=(u-0.5)/0.5; cr=1.0-0.30*k3; cg=0.42-0.30*k3; cb=0.06-0.045*k3; ei=1.6-1.45*k3; }
+    var al = 0.15*Math.pow(1.0-u,1.5) + 0.008;
+    put(i, x,y,z, 0,1,0, 1,0,0, hh,w,w*0.9, cr,cg,cb, cr*ei,cg*ei,cb*ei, al, 1);
+  }
+  /* core */
+  P = gPar[K_CORE];
+  for (n=0;n<gIdx[K_CORE].length;n++){
+    i = gIdx[K_CORE][n]; o = n*8;
+    var cp = P[o], csp = P[o+1], ca = P[o+2], cr0 = P[o+3], csm = P[o+4], chm = P[o+5];
+    var cu = (t*0.85*csp + cp) % 1.0;
+    var caa = ca + t*1.4;
+    var crad = cr0*(1.0-cu*0.3);
+    var cx2 = Math.cos(caa)*crad, cz2 = Math.sin(caa)*crad;
+    var cy2 = 0.12 + cu*0.62*chm;
+    var cs = 0.20*(1.0-cu*0.55)*csm;
+    var ce = 3.4*(1.0-cu*0.55);
+    put(i, cx2,cy2,cz2, 0,1,0, 1,0,0, cs*1.25,cs,cs,
+        1.0,0.95,0.78, ce,ce*0.86,ce*0.55, 0.16*(1.0-cu)+0.02, 1);
+  }
+  /* sparks */
+  P = gPar[K_SPARK];
+  for (n=0;n<gIdx[K_SPARK].length;n++){
+    i = gIdx[K_SPARK][n]; o = n*8;
+    var sp2 = P[o], ss = P[o+1], sa = P[o+2], sr = P[o+3], sz2 = P[o+4], sd = P[o+5];
+    var su = (t*0.20*ss + sp2) % 1.0;
+    var saa = sa + t*0.6 + su*3.0;
+    var srad = sr + su*su*1.9;
+    var sx2 = Math.cos(saa)*srad + Math.sin(t*2.0+sd*20.0)*0.16;
+    var sz3 = Math.sin(saa)*srad + Math.cos(t*1.7+sd*17.0)*0.16;
+    var sy2 = 0.25 + su*5.4;
+    var tw = 0.45 + 0.55*Math.sin(t*9.0 + sd*40.0);
+    if (tw < 0) tw = 0;
+    var ssz = sz2*(1.0-su*0.5);
+    var scr = 1.0, scg = 0.74-0.42*su, scb = 0.26-0.20*su;
+    var sei = 3.0*(1.0-su*0.7);
+    put(i, sx2,sy2,sz3, 0,1,0, 1,0,0, ssz,ssz,ssz,
+        scr,scg,scb, scr*sei,scg*sei,scb*sei, (1.0-su)*0.85*tw, 1);
+  }
+  /* smoke */
+  P = gPar[K_SMOKE];
+  for (n=0;n<gIdx[K_SMOKE].length;n++){
+    i = gIdx[K_SMOKE][n]; o = n*8;
+    var mp = P[o], ms = P[o+1], ma = P[o+2], mr = P[o+3], mm = P[o+4];
+    var mu = (t*0.055*ms + mp) % 1.0;
+    var maa = ma + t*0.25 + mu*2.2;
+    var mrad = 0.25 + mu*2.4 + mr;
+    var mx = Math.cos(maa)*mrad + Math.sin(t*0.8+mp*10.0)*0.35;
+    var mz = Math.sin(maa)*mrad + Math.cos(t*0.6+mp*7.0)*0.30;
+    var my = 1.10 + mu*6.6;
+    var msz = (0.45 + mu*2.0)*mm;
+    var warm = Math.max(0, 1.0-mu*2.2);
+    var w2 = warm*warm;
+    var mcr = 0.085+warm*0.30, mcg = 0.092+warm*0.14, mcb = 0.118+warm*0.04;
+    var fadeIn = Math.min(1.0, mu*7.0);
+    put(i, mx,my,mz, 0,1,0, 1,0,0, msz,msz*0.9,msz,
+        mcr,mcg,mcb, w2*0.55,w2*0.20,w2*0.05, 0.15*(1.0-mu)*fadeIn, 0);
+  }
+  /* fireflies */
+  P = gPar[K_FLY];
+  for (n=0;n<gIdx[K_FLY].length;n++){
+    i = gIdx[K_FLY][n]; o = n*8;
+    var fp = P[o], fs = P[o+1], fx2 = P[o+2], fy2 = P[o+3], fz2 = P[o+4];
+    var fax = P[o+5], fay = P[o+6], faz = P[o+7];
+    var px2 = fx2 + Math.sin(t*0.31*fs + fp*6.283)*fax + Math.sin(t*0.77+fp*13.0)*0.30;
+    var py2 = fy2 + Math.sin(t*0.43*fs + fp*9.0)*fay;
+    var pz2 = fz2 + Math.cos(t*0.27*fs + fp*4.0)*faz;
+    var pulse = 0.5+0.5*Math.sin(t*1.9 + fp*30.0);
+    pulse = pulse*pulse*pulse;
+    var fsz = 0.055;
+    put(i, px2,py2,pz2, 0,1,0, 1,0,0, fsz,fsz,fsz,
+        1.0,0.86,0.36, 3.0*pulse,2.4*pulse,0.8*pulse, 0.95*pulse, 1);
+  }
+  /* motes */
+  P = gPar[K_MOTE];
+  for (n=0;n<gIdx[K_MOTE].length;n++){
+    i = gIdx[K_MOTE][n]; o = n*8;
+    var qp = P[o], qs = P[o+1], qx = P[o+2], qy = P[o+3], qz = P[o+4];
+    var qsz = P[o+5], qw = P[o+6];
+    var qpx = qx + Math.sin(t*0.13*qs + qp*6.0)*0.9;
+    var qpy = qy + Math.sin(t*0.19*qs + qp*4.0)*0.5;
+    var qpz = qz + Math.cos(t*0.11*qs + qp*5.0)*0.9;
+    var cool = qw > 0.5;
+    var qa = 0.055 + 0.035*Math.sin(t*0.7 + qp*20.0);
+    put(i, qpx,qpy,qpz, 0,1,0, 1,0,0, qsz,qsz,qsz,
+        cool?0.55:1.0, cool?0.68:0.72, cool?1.0:0.42,
+        cool?0.30:0.60, cool?0.38:0.42, cool?0.60:0.20, qa, 1);
+  }
+  /* embers */
+  P = gPar[K_EMBER];
+  for (n=0;n<gIdx[K_EMBER].length;n++){
+    i = gIdx[K_EMBER][n]; o = n*8;
+    var ep = P[o], es = P[o+1], ex = P[o+2], ez = P[o+3], esz = P[o+4];
+    var pu = 0.55 + 0.45*Math.sin(t*3.3*es + ep*30.0);
+    put(i, ex, 0.10+0.05*Math.sin(t*2.0+ep*10.0), ez, 0,1,0, 1,0,0, esz,esz,esz,
+        1.0,0.30,0.05, 2.6*pu,0.62*pu,0.08*pu, 0.75*pu, 1);
+  }
+  /* halo puffs */
+  P = gPar[K_GLOW];
+  for (n=0;n<gIdx[K_GLOW].length;n++){
+    i = gIdx[K_GLOW][n]; o = n*8;
+    var gp = P[o], gs = P[o+1], gsz = P[o+2], gy = P[o+3];
+    var gu = (t*0.35*gs + gp) % 1.0;
+    var gaa = gp*6.283 + t*0.5;
+    var gr = 0.18 + gu*0.35;
+    var gsc = gsz*(0.8 + 0.4*gu);
+    put(i, Math.cos(gaa)*gr, gy + gu*0.9, Math.sin(gaa)*gr, 0,1,0, 1,0,0,
+        gsc,gsc*1.15,gsc, 1.0,0.45,0.12, 0.60,0.22,0.05, 0.11*(1.0-gu)+0.01, 1);
+  }
+}
+
+/* ============================ GPU RESOURCES ============================ */
+var vao = gl.createVertexArray();
+gl.bindVertexArray(vao);
+var cornerBuf = gl.createBuffer();
+gl.bindBuffer(gl.ARRAY_BUFFER, cornerBuf);
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, 1,1]), gl.STATIC_DRAW);
+gl.enableVertexAttribArray(0);
+gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+
+var instBuf = gl.createBuffer();
+gl.bindBuffer(gl.ARRAY_BUFFER, instBuf);
+gl.bufferData(gl.ARRAY_BUFFER, MAXS*STRIDE*4, gl.DYNAMIC_DRAW);
+var attrLocs = [1,2,3,4,5,6,7];
+var attrSizes = [3,3,3,3,3,3,2];
+var attrOffs = [0,12,24,36,48,60,72];
+for (var ai=0; ai<attrLocs.length; ai++){
+  gl.enableVertexAttribArray(attrLocs[ai]);
+  gl.vertexAttribPointer(attrLocs[ai], attrSizes[ai], gl.FLOAT, false, STRIDE*4, attrOffs[ai]);
+  gl.vertexAttribDivisor(attrLocs[ai], 1);
+}
+
+var postVao = gl.createVertexArray();
+gl.bindVertexArray(postVao);
+var triBuf = gl.createBuffer();
+gl.bindBuffer(gl.ARRAY_BUFFER, triBuf);
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 3,-1, -1,3]), gl.STATIC_DRAW);
+gl.enableVertexAttribArray(0);
+gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+gl.bindVertexArray(null);
+
+/* offscreen HDR target */
+var floatOK = !!gl.getExtension('EXT_color_buffer_float');
+var texIF = floatOK ? gl.RGBA16F : gl.RGBA8;
+var texTY = floatOK ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE;
+var sceneTex = gl.createTexture();
+gl.bindTexture(gl.TEXTURE_2D, sceneTex);
+gl.texImage2D(gl.TEXTURE_2D, 0, texIF, W, H, 0, gl.RGBA, texTY, null);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+var sceneFbo = gl.createFramebuffer();
+gl.bindFramebuffer(gl.FRAMEBUFFER, sceneFbo);
+gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, sceneTex, 0);
+if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
+  throw new Error('framebuffer incomplete');
+}
+gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+
+gl.disable(gl.DEPTH_TEST);
+gl.disable(gl.CULL_FACE);
+gl.enable(gl.BLEND);
+gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+gl.clearColor(0,0,0,0);
+
+/* ============================ RENDER ============================ */
+var firePos = [0.0, 0.78, 0.0];
+var fireUv = [0.5, 0.5];
+
+function renderAt(seconds) {
+  var t = Math.max(0, seconds);
+
+  updateDynamic(t);
+  computeCamera(t);
+
+  var flick = 0.85 + 0.11*(Math.sin(t*11.3) + 0.6*Math.sin(t*7.7+1.3) + 0.4*Math.sin(t*17.1+2.1));
+  var firePower = 7.2;
+
+  /* fire screen position for bloom */
+  var fdx = firePos[0]-camPos[0], fdy = firePos[1]-camPos[1], fdz = firePos[2]-camPos[2];
+  var fz2 = fdx*camF[0]+fdy*camF[1]+fdz*camF[2];
+  var glowAmt = 0.0;
+  if (fz2 > 0.3) {
+    var fx2 = fdx*camR[0]+fdy*camR[1]+fdz*camR[2];
+    var fy2 = fdx*camU[0]+fdy*camU[1]+fdz*camU[2];
+    var ndcx = fx2*PROJ00/fz2, ndcy = fy2*PROJ11/fz2;
+    fireUv[0] = ndcx*0.5+0.5;
+    fireUv[1] = ndcy*0.5+0.5;
+    glowAmt = Math.max(0, Math.min(1, 1.6 - Math.abs(ndcx)*0.7 - Math.abs(ndcy)*0.7));
+  }
+  glowAmt *= flick;
+
+  var nv = sortAndUpload();
+
+  /* ---- splat pass ---- */
+  gl.bindFramebuffer(gl.FRAMEBUFFER, sceneFbo);
+  gl.viewport(0,0,W,H);
+  gl.clear(gl.COLOR_BUFFER_BIT);
+  gl.useProgram(splatProg);
+  gl.uniformMatrix4fv(U.uView, false, viewMat);
+  gl.uniformMatrix4fv(U.uProj, false, projMat);
+  gl.uniform3f(U.uCamPos, camPos[0], camPos[1], camPos[2]);
+  gl.uniform3f(U.uFirePos, firePos[0], firePos[1], firePos[2]);
+  gl.uniform3f(U.uMoonDir, moonDir[0], moonDir[1], moonDir[2]);
+  gl.uniform1f(U.uFocal, FOCAL);
+  gl.uniform2f(U.uResolution, W, H);
+  gl.uniform1f(U.uFlicker, flick);
+  gl.uniform1f(U.uFirePower, firePower);
+  gl.bindVertexArray(vao);
+  gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, nv);
+
+  /* ---- composite / tonemap pass ---- */
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  gl.viewport(0,0,W,H);
+  gl.disable(gl.BLEND);
+  gl.useProgram(postProg);
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D, sceneTex);
+  gl.uniform1i(P.uScene, 0);
+  gl.uniform2f(P.uResolution, W, H);
+  gl.uniform1f(P.uTime, t);
+  gl.uniform3f(P.uCamRight, camR[0], camR[1], camR[2]);
+  gl.uniform3f(P.uCamUp, camU[0], camU[1], camU[2]);
+  gl.uniform3f(P.uCamFwd, camF[0], camF[1], camF[2]);
+  gl.uniform3f(P.uMoonDir, moonDir[0], moonDir[1], moonDir[2]);
+  gl.uniform1f(P.uTanHalf, TANH);
+  gl.uniform1f(P.uAspect, ASPECT);
+  gl.uniform2f(P.uFireUv, fireUv[0], fireUv[1]);
+  gl.uniform1f(P.uFireGlow, glowAmt);
+  gl.uniform1f(P.uExposure, 1.12);
+  gl.bindVertexArray(postVao);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  gl.bindVertexArray(null);
+  gl.enable(gl.BLEND);
+}
+
+/* ============================ DRIVER ============================ */
+var manual = false, manualT = 0, holdUntil = 0;
+window.renderAt = function(s){
+  manual = true;
+  manualT = (typeof s === 'number' && isFinite(s)) ? s : 0;
+  holdUntil = performance.now() + 1500;
+  renderAt(manualT);
+};
+
+var startMs = performance.now();
+function frame(now) {
+  if (manual && now > holdUntil) { manual = false; startMs = now - manualT*1000; }
+  var t = manual ? manualT : (now - startMs)/1000;
+  renderAt(t);
+  requestAnimationFrame(frame);
+}
+renderAt(0.0);
+requestAnimationFrame(frame);
+
+})();
+</script>
+</body>
+</html>
